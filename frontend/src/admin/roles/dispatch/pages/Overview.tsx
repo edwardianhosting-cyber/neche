@@ -1,9 +1,10 @@
-import { Bike, MapPin, Clock3, Navigation, Phone, CheckCircle2, ChevronRight, PackageCheck, Power, Timer, ArrowUpRight, TrendingUp } from 'lucide-react';
+import { Bike, MapPin, Clock3, Navigation, Phone, CheckCircle2, ChevronRight, PackageCheck, Power, Timer, ArrowUpRight, TrendingUp, Scan } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Order } from '../../../../types/admin';
 import { authApi, ordersApi, outletsApi, isUuid } from '../../../../lib/api';
 import { useAuth } from '../../../../lib/AuthContext';
+import { QrScannerModal } from '../../../../shared/QrScannerModal';
 
 const money = (n: number) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 
@@ -14,6 +15,7 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
   const [stats, setStats] = useState<Record<string, unknown> | null>(null);
   const [outletPhones, setOutletPhones] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState('');
+  const [scanOrder, setScanOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     setOnline(Boolean(user?.online_status));
@@ -60,9 +62,22 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
   };
 
   const advance = (o: Order) => {
-    const next = o.status === 'Assigned' ? 'Picked up' : o.status === 'Picked up' ? 'Out for delivery' : 'Delivered';
+    const next = o.status === 'Assigned' ? 'Picked up' : 'Out for delivery';
     changeStatus?.(o.id, next);
     flash(`Order ${o.tracking_code || o.id} marked ${next}.`);
+  };
+
+  const confirmDelivery = async (payload: string) => {
+    if (!scanOrder || !isUuid(scanOrder.id)) return;
+    try {
+      const updated = await ordersApi.confirmQr(scanOrder.id, payload);
+      if (!updated.confirmed) throw new Error('The delivery QR code could not be validated.');
+      changeStatus?.(updated.order.id, updated.order.status);
+      flash(`Delivery confirmed for ${scanOrder.tracking_code || scanOrder.id}.`);
+      setScanOrder(null);
+    } catch (err) {
+      throw new Error(err instanceof Error ? err.message : 'Delivery could not be confirmed.');
+    }
   };
 
   const goToReadyOrders = () => navigate('ready-orders');
@@ -123,14 +138,26 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
             {current.notes && <p><b>Customer notes:</b> {current.notes}</p>}
             <div className="rider-detail-actions">
               <button className="rider-secondary" onClick={() => navigateTo(current)}><Navigation size={16} /> Navigate</button>
-              <button className="rider-primary" disabled={!online} onClick={() => advance(current)}>
-                {current.status === 'Assigned' ? 'Confirm pickup' : current.status === 'Picked up' ? 'Mark out for delivery' : 'Confirm delivered'} <ArrowUpRight size={16} />
-              </button>
+              {current.status === 'Out for delivery' ? (
+                <button className="rider-primary" disabled={!online} onClick={() => setScanOrder(current)}><Scan size={16} /> Confirm delivery (scan QR) <ArrowUpRight size={16} /></button>
+              ) : (
+                <button className="rider-primary" disabled={!online} onClick={() => advance(current)}>
+                  {current.status === 'Assigned' ? 'Confirm pickup' : 'Mark out for delivery'} <ArrowUpRight size={16} />
+                </button>
+              )}
             </div>
             {!online && <p className="rider-offline-note">Go online to update delivery progress.</p>}
           </> : <div className="rider-empty"><CheckCircle2 size={26} /><b>Delivery completed</b><span>Select another active delivery.</span></div>}
         </section>
       </div>
+      {scanOrder && (
+        <QrScannerModal
+          title="Confirm delivery"
+          description={`Scan the customer's QR code for ${scanOrder.tracking_code || scanOrder.id}.`}
+          onClose={() => setScanOrder(null)}
+          onScan={confirmDelivery}
+        />
+      )}
     </div>
   );
 }

@@ -508,7 +508,6 @@ export function AdminApp() {
     'my-deliveries': <MyDeliveriesPage orders={orders} changeStatus={changeStatus} flash={flash} onOrderConfirmed={recordQrConfirmation} />,
     history: <RiderHistoryPage />,
     earnings: <RiderEarningsPage flash={flash} />,
-    notifications: <RiderNotificationsPage flash={flash} />,
     profile: portal?.key === 'chef' ? <ChefProfilePage flash={flash} /> : <RiderProfilePage flash={flash} />,
     payments: <PaymentsPage flash={flash} />,
     audit: <AuditPage flash={flash} />,

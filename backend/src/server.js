@@ -4,7 +4,7 @@ import app from './app.js';
 import { config } from './config/index.js';
 import { startCampaignWorker } from './jobs/campaignWorker.js';
 import { startEmailWorker } from './jobs/emailWorker.js';
-import { pool } from './src/config/db.js';
+import { pool } from './config/db.js';
 
 startCampaignWorker();
 startEmailWorker();

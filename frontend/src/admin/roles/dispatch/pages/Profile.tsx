@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Camera, Save, Power } from 'lucide-react';
+import { Camera, Save, Power, Mail, Phone, Lock, User, MapPin, ShieldCheck } from 'lucide-react';
 import { authApi, uploadsApi } from '../../../../lib/api';
 import { useAuth } from '../../../../lib/AuthContext';
 
@@ -15,13 +15,17 @@ export function RiderProfilePage({ flash }: { flash: (m: string) => void }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setOnline(Boolean(user.online_status));
+    }
     authApi.me().then((res) => {
       if (cancelled) return;
       setName(res.user.name || '');
       setPhone(res.user.phone || '');
       setOnline(Boolean(res.user.online_status));
     }).catch(() => { /* keep form usable with stored user */ });
-    if (user) { setName(user.name || ''); setPhone(user.phone || ''); setOnline(Boolean(user.online_status)); }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -74,37 +78,52 @@ export function RiderProfilePage({ flash }: { flash: (m: string) => void }) {
     }
   };
 
+  const initials = (user?.name || 'NK').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
   return (
-    <div className="page-content">
+    <div className="page-content rider-profile-page">
       <div className="page-actions">
         <div><span className="eyebrow">DISPATCH · PROFILE</span><h2>Profile & settings</h2><p>Your rider account, availability and security.</p></div>
-        <button className={`rider-online ${online ? 'is-online' : ''}`} onClick={() => void toggleOnline()}><i /> {online ? 'Online' : 'Go online'} <Power size={15} /></button>
+        <button className={`rider-online ${online ? 'is-online' : ''}`} onClick={() => void toggleOnline()}><Power size={15} /> {online ? 'Online — available for deliveries' : 'Go offline'}</button>
       </div>
-      <section className="panel" style={{ marginBottom: 20 }}>
-        <div className="panel-heading"><div><h3>Rider profile</h3><p>Role: {user?.role || 'dispatch'} · Outlet: {user?.outlet_name || 'All outlets'}</p></div></div>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="customer-avatar" style={{ width: 72, height: 72, overflow: 'hidden' }}>
-            {avatarUrl ? <img src={avatarUrl} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (user?.name || 'NK').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+
+      <section className="panel profile-card">
+        <div className="profile-header">
+          <div className="profile-avatar">
+            {avatarUrl ? <img src={avatarUrl} alt="Profile" /> : <div className="avatar-initials">{initials}</div>}
+            <label className="avatar-upload" style={{ cursor: 'pointer' }}>
+              <Camera size={14} /> Change photo
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0] || null)} />
+            </label>
           </div>
-          <label className="outline-btn" style={{ cursor: 'pointer' }}>
-            <Camera size={15} /> Upload profile image
-            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0] || null)} />
-          </label>
+          <div className="profile-info">
+            <h3>{user?.name || 'Rider'}</h3>
+            <p><Mail size={14} /> {user?.email || ''}</p>
+            <p><Phone size={14} /> {user?.phone || 'No phone added'}</p>
+            <p><MapPin size={14} /> {user?.outlet_name || 'All outlets'}</p>
+          </div>
+          <div className="profile-role">
+            <ShieldCheck size={16} />
+            <span>{user?.role || 'dispatch'}</span>
+          </div>
         </div>
-        <div className="campaign-fields" style={{ marginTop: 16 }}>
-          <label><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label><span>Phone</span><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0800 000 0000" /></label>
+
+        <div className="profile-fields">
+          <label><span>Full name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" /></label>
+          <label><span>Phone number</span><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0800 000 0000" /></label>
           <label><span>Email</span><input value={user?.email || ''} disabled /></label>
         </div>
-        <button className="primary-btn" onClick={() => void saveProfile()} disabled={saving}><Save size={15} /> {saving ? 'Saving…' : 'Save profile'}</button>
+
+        <button className="primary-btn" onClick={() => void saveProfile()} disabled={saving}><Save size={15} /> {saving ? 'Saving…' : 'Save profile changes'}</button>
       </section>
-      <section className="panel">
+
+      <section className="panel profile-card">
         <div className="panel-heading"><div><h3>Change password</h3><p>Use a strong password you do not reuse elsewhere.</p></div></div>
-        <div className="campaign-fields">
-          <label><span>Current password</span><input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} /></label>
+        <div className="profile-fields">
+          <label><span>Current password</span><input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="••••••••" /></label>
           <label><span>New password</span><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" /></label>
         </div>
-        <button className="outline-btn" onClick={() => void changePassword()}>Change password</button>
+        <button className="outline-btn" onClick={() => void changePassword()}> <Lock size={15} /> Update password</button>
       </section>
     </div>
   );

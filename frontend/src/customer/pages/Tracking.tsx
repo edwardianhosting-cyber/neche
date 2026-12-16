@@ -11,6 +11,16 @@ const stepIndex = (s: string, steps: string[]) => {
   const deliveredish = ['Delivered', 'Completed'].includes(s);
   return deliveredish ? steps.length - 1 : Math.max(0, steps.indexOf(s));
 };
+const STEP_LABEL: Record<string, string> = {
+  'New': 'Order received',
+  'Preparing': 'Preparing your food',
+  'Ready': 'Ready for pickup',
+  'Assigned': 'Rider assigned — on its way',
+  'Picked up': 'Picked up — on its way',
+  'Out for delivery': 'Out for delivery — on its way',
+  'Delivered': 'Delivered',
+  'Completed': 'Completed',
+};
 const STEP_ICON: Record<string, React.ReactNode> = {
   'New': <ClipboardList size={14} />,
   'Preparing': <ChefHat size={14} />,
@@ -159,7 +169,7 @@ export function TrackingPage({ onClose }: { onClose: () => void }) {
                     return (
                       <li key={s} className={`tracking-step${done ? ' done' : ''}${active ? ' active' : ''}`}>
                         <span className="tracking-step-dot">{STEP_ICON[s]}</span>
-                        <span className="tracking-step-label">{o.fulfilment !== 'Delivery' && s === 'Ready' ? 'Ready for pickup' : s}</span>
+                        <span className="tracking-step-label">{STEP_LABEL[s]}</span>
                       </li>
                     );
                   })}
