@@ -26,6 +26,7 @@ import cartRoutes from './routes/cart.js';
 function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (config.frontendOrigins.includes(origin)) return true;
+  if (config.frontendUrl && origin === config.frontendUrl) return true;
   try {
     const url = new URL(origin);
     if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return true;
