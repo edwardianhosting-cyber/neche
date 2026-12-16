@@ -128,7 +128,7 @@ export function CustomerApp() {
   const isCartOrCheckout = location.pathname === '/cart' || location.pathname === '/checkout';
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
-  const [foodsState, setFoodsState] = useState<Food[]>([]);
+  const [foodsState, setFoodsState] = useState<Food[]>(foods);
   const [outlets, setOutlets] = useState<OutletOption[]>([]);
   const [siteContent, setSiteContent] = useState<SiteContent>(() => getSiteContent());
   const [cart, setCart] = useState<CartLine[]>([]);

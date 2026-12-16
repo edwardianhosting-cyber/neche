@@ -21,6 +21,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(() => getToken());
   const [ready, setReady] = useState(false);
 
+  // Resolve auth in the background without blocking the initial render.
+  // The app shows immediately as a guest; user is populated once verified.
   useEffect(() => {
     let cancelled = false;
     (async () => {

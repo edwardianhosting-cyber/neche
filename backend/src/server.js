@@ -4,6 +4,7 @@ import app from './app.js';
 import { config } from './config/index.js';
 import { startCampaignWorker } from './jobs/campaignWorker.js';
 import { startEmailWorker } from './jobs/emailWorker.js';
+import { pool } from './src/config/db.js';
 
 startCampaignWorker();
 startEmailWorker();
@@ -23,4 +24,28 @@ export const server = app.listen(config.port, '0.0.0.0', () => {
   const lan = lanAddress();
   console.log(`Neche's Kitchen API listening on http://0.0.0.0:${config.port} (LAN: http://${lan}:${config.port})`);
 });
+
+// Graceful shutdown: stop accepting new requests, finish in-flight, close DB pool.
+async function shutdown(signal) {
+  console.log(`[shutdown] received ${signal}, closing…`);
+  server.close(async () => {
+    try {
+      await pool.end();
+      console.log('[shutdown] DB pool closed');
+    } catch (err) {
+      console.error('[shutdown] error closing pool:', err.message);
+    }
+    process.exit(0);
+  });
+  // Force exit after 15s if connections hang.
+  setTimeout(() => {
+    console.error('[shutdown] forced exit after timeout');
+    process.exit(1);
+  }, 15000).unref();
+}
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => shutdown(sig));
+}
+
 export default server;
