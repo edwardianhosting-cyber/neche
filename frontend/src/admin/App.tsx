@@ -329,7 +329,7 @@ export function AdminApp() {
     })();
     const timer = window.setInterval(() => {
       if (!document.hidden) void loadLive();
-    }, 30000);
+    }, 5000);
     return () => { cancelled = true; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, chefOutlet]);
