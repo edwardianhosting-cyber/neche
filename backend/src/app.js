@@ -13,6 +13,7 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { getDocsPage, getOpenapiSpec } from './controllers/docsController.js';
 import authRoutes from './routes/auth.js';
 import ordersRoutes from './routes/orders.js';
+import menuRoutes from './routes/menu.js';
 import outletsRoutes from './routes/outlets.js';
 import locationsRoutes from './routes/locations.js';
 import campaignsRoutes from './routes/campaigns.js';
