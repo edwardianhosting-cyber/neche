@@ -19,8 +19,8 @@ const staff = [
 ];
 
 const outlets = [
-  ['UI Main Gate', 'University of Ibadan, Ibadan, Oyo State', '08000000001', '8:00 AM – 10:00 PM', 'Operating'],
-  ['UI Second Gate', 'University of Ibadan, Ibadan, Oyo State', '08000000002', '8:00 AM – 10:00 PM', 'Operating'],
+  ['Tedder hall university of Ibadan', 'University of Ibadan, Ibadan, Oyo State', '08000000001', '8:00 AM – 10:00 PM', 'Operating'],
+  ['Zik Hall University of Ibadan', 'University of Ibadan, Ibadan, Oyo State', '08000000002', '8:00 AM – 10:00 PM', 'Operating'],
 ];
 
 const menu = [
