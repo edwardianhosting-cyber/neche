@@ -70,6 +70,7 @@ type CheckoutPageProps = {
   paymentReference?: string;
   receipt?: ReceiptSnapshot | null;
   isGuest?: boolean;
+  verifyingPayment?: boolean;
 }
 
 const money = (n: number) => '₦' + n.toLocaleString('en-NG');
@@ -125,6 +126,7 @@ export function CheckoutPage({
   paymentReference,
   receipt,
   isGuest = false,
+  verifyingPayment = false,
 }: CheckoutPageProps) {
   const navigate = useNavigate();
   const outletNames = outlets && outlets.length ? outlets.map((o) => o.name) : ['UI Main Gate', 'UI Second Gate'];
@@ -278,7 +280,15 @@ export function CheckoutPage({
                       </button>
                     </div>
                   </>
-                ) : (
+        ) : verifyingPayment ? (
+          <div className="success-state">
+            <span className="success-icon">
+              <ArrowRight size={34} />
+            </span>
+            <h2>Verifying payment…</h2>
+            <p>Please wait while we confirm your payment. You’ll be taken to your receipt shortly.</p>
+          </div>
+        ) : (
                   <>
                     <span className="success-icon"><PackageCheck size={34} /></span>
                     <h2>Payment successful</h2>

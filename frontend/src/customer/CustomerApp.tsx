@@ -165,6 +165,7 @@ export function CustomerApp() {
   const [paymentVerified, setPaymentVerified] = useState(false);
   const [paymentReference, setPaymentReference] = useState('');
   const [receipt, setReceipt] = useState<ReceiptSnapshot | null>(null);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -255,10 +256,23 @@ export function CustomerApp() {
   // Returning from the payment provider: verify server-side and load the
   // authoritative receipt from the database.
   useEffect(() => {
+    let cancelled = false;
+    setVerifyingPayment(true);
     const params = new URLSearchParams(location.search);
-    const reference = params.get('reference') || params.get('trref');
-    if (!reference) return;
+    const referenceFromUrl = params.get('reference') || params.get('trref');
+    // If no URL reference, check sessionStorage (Paystack redirect may strip query params).
+    const pending = referenceFromUrl
+      ? null
+      : (() => {
+          try { return JSON.parse(sessionStorage.getItem('neche_pending_payment') || 'null'); } catch { return null; }
+        })();
+    const reference = referenceFromUrl || pending?.reference;
+    if (!reference) {
+      setVerifyingPayment(false);
+      return;
+    }
     paymentsApi.verify(reference).then(async (res) => {
+      if (cancelled) return;
       if (res.verified) {
         setPaymentVerified(true);
         setPaymentReference(reference);
@@ -290,16 +304,33 @@ export function CustomerApp() {
         setTrackingCode(order.tracking_code || order.id);
         setLastOrderId(order.id);
         setOrderPlaced(true);
+        try { sessionStorage.removeItem('neche_pending_payment'); } catch { /* ignore */ }
       } else {
         setNotice('Payment could not be confirmed yet. You can complete it with the button below or pay at the outlet.');
       }
     }).catch(() => {
       setNotice('We could not confirm that payment yet. Please pay at the outlet or contact us.');
     }).finally(() => {
+      if (cancelled) return;
       navigate(location.pathname, { replace: true });
+      setVerifyingPayment(false);
     });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Fresh checkout every time the checkout page is entered — never show a
+  // stale receipt from a previous order.
+  useEffect(() => {
+    if (location.pathname === '/checkout') {
+      setOrderPlaced(false);
+      setPaymentVerified(false);
+      setPaymentReference('');
+      setReceipt(null);
+      setTrackingCode('');
+      setVerifyingPayment(false);
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     if (notice && !isExiting) {
@@ -375,6 +406,13 @@ export function CustomerApp() {
     }
     setNotice('');
     setPlacingOrder(true);
+    // Reset any stale checkout state from a previous order so the form starts fresh.
+    setOrderPlaced(false);
+    setPaymentVerified(false);
+    setPaymentReference('');
+    setReceipt(null);
+    setTrackingCode('');
+    setVerifyingPayment(false);
     try {
       const order = await ordersApi.create({
         customer_name: customerName.trim(),
@@ -421,6 +459,16 @@ export function CustomerApp() {
       if (paymentEnabled) {
         try {
           const started = await paymentsApi.initialize({ order_id: order.id, email: email.trim() || undefined });
+          // Persist pending payment state so the receipt loads immediately on
+          // return from Paystack without flashing the checkout form.
+          try {
+            sessionStorage.setItem('neche_pending_payment', JSON.stringify({
+              orderId: order.id,
+              reference: started.authorization_url?.split('reference=').pop() || '',
+              trackingCode: tracking,
+              total: Number(order.total) || subtotal + delivery,
+            }));
+          } catch { /* sessionStorage unavailable */ }
           window.location.href = started.authorization_url;
           return;
         } catch {
@@ -652,6 +700,7 @@ export function CustomerApp() {
                 paymentVerified={paymentVerified}
                 paymentReference={paymentReference}
                 receipt={receipt}
+                verifyingPayment={verifyingPayment}
                 onBack={() => {
                   navigate(accountHome);
                   setOrderPlaced(false);
