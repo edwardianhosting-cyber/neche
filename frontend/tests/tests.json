@@ -1,0 +1,78 @@
+[
+  {
+    "name": "Browse menu, filter dishes and add an item",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "customer menu browsing",
+      "menu category filtering",
+      "menu search",
+      "add menu item to cart",
+      "cart item count"
+    ],
+    "description": "Verifies a customer can find a dish, add it to the order and see the cart update.",
+    "steps": [
+      "Open the customer storefront",
+      "Choose the Rice category",
+      "Add Jollof Rice & Chicken to the order",
+      "Open My order"
+    ],
+    "expected": "The cart contains Jollof Rice & Chicken with quantity 1 and the cart count is updated."
+  },
+  {
+    "name": "Change outlet and complete a pickup checkout preview",
+    "viewport": "desktop",
+    "covers": [
+      "two-outlet selection",
+      "cart quantity changes",
+      "customer checkout form",
+      "pickup order preview",
+      "order total calculation"
+    ],
+    "description": "Verifies the selected outlet and customer details are reflected in the checkout preview.",
+    "steps": [
+      "Select UI Second Outlet",
+      "Add a menu item to the order",
+      "Open My order and continue to checkout",
+      "Choose Pickup and enter a name and phone number",
+      "Submit the checkout form"
+    ],
+    "expected": "A confirmation explains that order details were received in preview mode and that no live order or payment was sent."
+  },
+  {
+    "name": "Require delivery address and support mobile menu browsing",
+    "viewport": "mobile",
+    "covers": [
+      "mobile responsive navigation",
+      "delivery checkout",
+      "required customer information validation",
+      "delivery address validation"
+    ],
+    "description": "Verifies mobile customers can navigate the menu and cannot submit a delivery checkout without required details.",
+    "steps": [
+      "Open the navigation menu and go to Our Menu",
+      "Add a menu item and open checkout",
+      "Choose Delivery",
+      "Enter a name and phone number but leave the address empty",
+      "Submit the checkout form"
+    ],
+    "expected": "A visible validation message asks for the delivery address and the order is not submitted."
+  },
+  {
+    "name": "Show customer-friendly empty states for tracking and menu search",
+    "viewport": "mobile",
+    "covers": [
+      "order tracking unavailable state",
+      "menu no-results state",
+      "clear search filters"
+    ],
+    "description": "Verifies customers receive clear feedback when a live tracking service is not connected or a search has no matches.",
+    "steps": [
+      "Open Track an order",
+      "Read the tracking information and close it",
+      "Search the menu for a dish that does not exist",
+      "Choose Clear filters"
+    ],
+    "expected": "The tracking modal explains live tracking is not connected; the menu shows a no-results state and returns to the menu after clearing filters."
+  }
+]

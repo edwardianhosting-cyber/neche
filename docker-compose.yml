@@ -1,0 +1,59 @@
+# Neche's Kitchen — single deployment: web + api + email + one database.
+# Usage: docker compose up --build
+#   web http://localhost:5173   api http://localhost:4001
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: neche
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-neche_dev_password}
+      POSTGRES_DB: neche
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neche -d neche"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      DATABASE_URL: postgresql://neche:${DB_PASSWORD:-neche_dev_password}@db:5432/neche
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-}
+      JWT_SECRET: ${JWT_SECRET:-change-me-secret}
+      API_KEY: ${JWT_SECRET:-change-me-secret}
+      EMAIL_SERVICE_URL: http://email:8080
+      EMAIL_SERVICE_SECRET: ${EMAIL_SERVICE_SECRET:-change-me-email-secret}
+      BIZKLUX_BASE_URL: ${BIZKLUX_BASE_URL:-}
+      BIZKLUX_API_KEY: ${BIZKLUX_API_KEY:-}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-}
+      PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+    ports: ["4001:4001"]
+    depends_on:
+      db: { condition: service_healthy }
+      email: { condition: service_started }
+
+  web:
+    build:
+      context: ./frontend
+      args: { VITE_API_BASE_URL: "" }
+    ports: ["5173:80"]
+    depends_on: [api]
+
+  email:
+    build: ./email-service
+    environment:
+      PORT: 8080
+      EMAIL_SERVICE_SECRET: ${EMAIL_SERVICE_SECRET:-change-me-email-secret}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-Neche's Kitchen <no-reply@necheskitchen.com.ng>}
+    ports: ["3001:8080"]
+
+volumes:
+  db_data:

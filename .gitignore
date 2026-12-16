@@ -1,0 +1,11 @@
+node_modules/
+dist/
+# Never commit secrets. Templates (*.example) are the only env files in git.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+coverage/
+.DS_Store
+frontend/neche kitchen.zip

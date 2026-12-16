@@ -1,0 +1,105 @@
+import { campaignModel } from '../models/campaignModel.js';
+import { notificationModel } from '../models/notificationModel.js';
+import { audit } from '../middleware/authMiddleware.js';
+import { badRequest, conflict, notFound } from '../utils/errors.js';
+import { cleanString } from '../validators/primitives.js';
+import { validateCampaignCreate, CAMPAIGN_STATUSES } from '../validators/requestValidators.js';
+import { bizkluxEnabled } from '../config/index.js';
+import { deliverCampaign } from '../jobs/campaignWorker.js';
+
+// Delivery statuses are written by the worker from provider responses.
+// Staff may only move a campaign between draft/queued/scheduled/cancelled.
+const MANUAL_STATUSES = ['draft', 'queued', 'scheduled', 'cancelled'];
+const PENDING_PROVIDER_NOTE = 'Set BIZKLUX_BASE_URL and BIZKLUX_API_KEY on the server to deliver via Bizklux.';
+
+function deliveryHint(campaign, { scheduled = false } = {}) {
+  if (!bizkluxEnabled()) return { delivery: 'pending-provider-configuration', note: PENDING_PROVIDER_NOTE };
+  if (scheduled) return { delivery: 'scheduled' };
+  return { delivery: 'sending-via-bizklux' };
+}
+
+export async function listCampaigns(_req, res) {
+  return res.json(await campaignModel.list());
+}
+
+export async function createCampaign(req, res) {
+  const error = validateCampaignCreate(req.body || {});
+  if (error) throw badRequest(error);
+  const { channel, audience, subject = '', message } = req.body;
+
+  const idempotencyKey = cleanString(req.body.idempotency_key || req.body.idempotencyKey || '', 120) || null;
+  if (idempotencyKey) {
+    const existing = await campaignModel.findByIdempotencyKey(idempotencyKey);
+    if (existing) {
+      return res.status(201).json({ campaign: existing, delivery: existing.status, duplicate: true });
+    }
+  }
+
+  let scheduledAt = null;
+  const rawScheduled = req.body.scheduled_at || req.body.scheduledAt || '';
+  if (rawScheduled) {
+    const parsed = new Date(rawScheduled);
+    if (Number.isNaN(parsed.getTime())) throw badRequest('Invalid scheduled_at date');
+    if (parsed.getTime() > Date.now()) scheduledAt = parsed.toISOString();
+  }
+
+  let campaign;
+  try {
+    campaign = await campaignModel.create({
+      name: cleanString(req.body.name, 160),
+      channel: cleanString(channel, 40),
+      audience: cleanString(audience, 80),
+      subject: cleanString(subject, 200),
+      message: cleanString(message, 2000),
+      status: scheduledAt ? 'scheduled' : 'queued',
+      scheduledAt,
+      provider: 'bizklux',
+      idempotencyKey,
+    });
+  } catch (err) {
+    // Concurrent duplicate submission: return the campaign that won the race.
+    if (err.code === '23505' && idempotencyKey) {
+      const existing = await campaignModel.findByIdempotencyKey(idempotencyKey);
+      if (existing) return res.status(201).json({ campaign: existing, delivery: existing.status, duplicate: true });
+    }
+    throw err;
+  }
+  await notificationModel.create({
+    title: scheduledAt ? 'Campaign scheduled' : 'Campaign queued',
+    message: `“${campaign.name}” has been ${scheduledAt ? 'scheduled' : 'queued'} for ${channel}.`,
+    recipientRole: 'boss',
+    eventType: 'campaign_queued',
+  });
+  await audit(req, 'campaign.create', 'campaign', campaign.id);
+  const hint = deliveryHint(campaign, { scheduled: Boolean(scheduledAt) });
+  if (!scheduledAt && bizkluxEnabled()) {
+    void deliverCampaign(campaign).catch((err) => console.error('[campaigns] delivery failed:', err.message));
+  }
+  return res.status(201).json({ campaign, ...hint });
+}
+
+export async function retryCampaign(req, res) {
+  const campaign = await campaignModel.findById(req.params.id);
+  if (!campaign) throw notFound('Campaign not found');
+  if (!['failed', 'partial'].includes(campaign.status)) {
+    throw conflict('Only failed or partially delivered campaigns can be retried');
+  }
+  const reset = await campaignModel.resetForRetry(campaign.id);
+  if (!reset) throw conflict('Campaign is already being sent');
+  await audit(req, 'campaign.retry', 'campaign', campaign.id);
+  if (bizkluxEnabled()) {
+    void deliverCampaign(reset).catch((err) => console.error('[campaigns] retry failed:', err.message));
+    return res.json({ campaign: reset, delivery: 'sending-via-bizklux' });
+  }
+  return res.json({ campaign: reset, delivery: 'pending-provider-configuration', note: PENDING_PROVIDER_NOTE });
+}
+
+export async function setCampaignStatus(req, res) {
+  if (!CAMPAIGN_STATUSES.includes(req.body.status)) throw badRequest('Invalid status');
+  if (!MANUAL_STATUSES.includes(req.body.status)) {
+    throw conflict('Delivery statuses are recorded from provider responses and cannot be set manually');
+  }
+  const campaign = await campaignModel.updateStatus(req.params.id, req.body.status);
+  if (!campaign) throw notFound('Campaign not found');
+  return res.json(campaign);
+}

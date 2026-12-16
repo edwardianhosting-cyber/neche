@@ -1,0 +1,20 @@
+# Render Blueprint — Neche's Kitchen API
+# Database: create one Neon Postgres database and set its DATABASE_URL below.
+services:
+  - type: web
+    name: neches-kitchen-api
+    env: node
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: node src/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4001
+      - key: DATABASE_URL
+        sync: false # Neon connection string
+      - key: FRONTEND_ORIGIN
+        sync: false # e.g. https://neches-kitchen.vercel.app
+      - key: JWT_SECRET
+        generateValue: true

@@ -1,0 +1,68 @@
+import { pool } from '../config/db.js';
+import { buildPatch } from './queryHelpers.js';
+
+export const userModel = {
+  async findByEmail(email) {
+    const q = await pool.query('SELECT * FROM users WHERE email=$1', [email]);
+    return q.rows[0] || null;
+  },
+  async findById(id) {
+    const q = await pool.query('SELECT * FROM users WHERE id=$1', [id]);
+    return q.rows[0] || null;
+  },
+  async create({ name, email, passwordHash, role, phone = '', outletName = '' }) {
+    const q = await pool.query(
+      'INSERT INTO users(name,email,password_hash,role,phone,outlet_name) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',
+      [name, email, passwordHash, role, phone, outletName]
+    );
+    return q.rows[0];
+  },
+  async listStaff() {
+    const q = await pool.query('SELECT id,name,email,role,phone,outlet_name,active,online_status,created_at FROM users ORDER BY created_at DESC');
+    return q.rows;
+  },
+  async update(id, fields) {
+    const { sets, values } = buildPatch(fields);
+    if (!sets.length) return null;
+    sets.push('updated_at=NOW()');
+    const q = await pool.query(`UPDATE users SET ${sets.join(',')} WHERE id=$1 RETURNING id,name,email,role,phone,outlet_name,profile_image,active,online_status,created_at`, [id, ...values]);
+    return q.rows[0] || null;
+  },
+  async setOnlineStatus(id, online) {
+    const q = await pool.query(
+      'UPDATE users SET online_status=$2,updated_at=NOW() WHERE id=$1 RETURNING id,name,email,role,phone,outlet_name,profile_image,active,online_status,created_at',
+      [id, Boolean(online)]
+    );
+    return q.rows[0] || null;
+  },
+  async setPasswordReset(id, tokenHash, expiresAt) {
+    await pool.query(
+      'UPDATE users SET password_reset_token=$2,password_reset_expires=$3,updated_at=NOW() WHERE id=$1',
+      [id, tokenHash, expiresAt]
+    );
+  },
+  async findByResetToken(tokenHash) {
+    const q = await pool.query(
+      'SELECT * FROM users WHERE password_reset_token=$1 AND password_reset_expires > NOW()',
+      [tokenHash]
+    );
+    return q.rows[0] || null;
+  },
+  async clearPasswordReset(id) {
+    await pool.query(
+      'UPDATE users SET password_reset_token=NULL,password_reset_expires=NULL,updated_at=NOW() WHERE id=$1',
+      [id]
+    );
+  },
+  async remove(id) {
+    const q = await pool.query('DELETE FROM users WHERE id=$1 RETURNING id', [id]);
+    return q.rowCount > 0;
+  },
+};
+
+export const publicUser = (u) => ({
+  id: u.id, name: u.name, email: u.email, role: u.role,
+  phone: u.phone || '', outlet_name: u.outlet_name || '',
+  profile_image: u.profile_image || '',
+  active: u.active !== false, online_status: Boolean(u.online_status),
+});

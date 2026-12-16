@@ -1,0 +1,77 @@
+import { isNonEmptyString, isEmail, toNumber, VALID_ROLES, ORDER_STATUSES } from './primitives.js';
+
+// Each validator returns an error message string, or null when valid.
+// Controllers throw badRequest(message) when a validator fails.
+const needPassword = (p) => isNonEmptyString(p) && p.length >= 8;
+
+export function validateLogin(body = {}) {
+  if (!isNonEmptyString(body.email) || !isNonEmptyString(body.password)) return 'email and password are required';
+  return null;
+}
+export function validateRegister(body = {}) {
+  if (!isNonEmptyString(body.name) || !isEmail(body.email) || !needPassword(body.password)) {
+    return 'name, a valid email and a password of at least 8 characters are required';
+  }
+  return null;
+}
+export function validateStaffCreate(body = {}) {
+  if (!isNonEmptyString(body.name) || !isEmail(body.email) || !needPassword(body.password) || !VALID_ROLES.includes(body.role)) {
+    return 'name, valid email, password (8+ chars) and a valid role are required';
+  }
+  return null;
+}
+export function validateOrderCreate(body = {}) {
+  if (!isNonEmptyString(body.customer_name) || !Array.isArray(body.items) || !body.items.length) {
+    return 'customer_name and a non-empty items array are required';
+  }
+  if (body.fulfilment === 'Delivery' && !isNonEmptyString(body.address) && !isNonEmptyString(body.customer_address)) {
+    return 'A delivery address is required for delivery orders';
+  }
+  if (body.discount !== undefined && (!Number.isFinite(Number(body.discount)) || Number(body.discount) < 0)) {
+    return 'discount must be a non-negative number';
+  }
+  return null;
+}
+export function validateOrderStatus(body = {}) {
+  if (!ORDER_STATUSES.includes(body.status)) return 'Invalid status';
+  if (body.status === 'Completed') return 'Completed is applied automatically after delivery';
+  if (body.status === 'Cancelled' && !isNonEmptyString(body.reason) && !isNonEmptyString(body.note)) {
+    return 'A cancellation reason is required';
+  }
+  return null;
+}
+export function validateMenuItemCreate(body = {}) {
+  const p = toNumber(body.price);
+  if (!isNonEmptyString(body.name) || !isNonEmptyString(body.category) || !Number.isFinite(p) || p <= 0) {
+    return 'name, category and positive price are required';
+  }
+  return null;
+}
+export function validateOutletCreate(body = {}) {
+  if (!isNonEmptyString(body.name) || !isNonEmptyString(body.address)) return 'name and address are required';
+  return null;
+}
+export const CAMPAIGN_CHANNELS = ['WhatsApp', 'SMS', 'Email'];
+export function validateCampaignCreate(body = {}) {
+  if (!isNonEmptyString(body.name) || !isNonEmptyString(body.channel) || !isNonEmptyString(body.audience) || !isNonEmptyString(body.message)) {
+    return 'name, channel, audience and message are required';
+  }
+  if (!CAMPAIGN_CHANNELS.includes(body.channel)) return 'channel must be WhatsApp, SMS or Email';
+  if (body.channel === 'Email' && !isNonEmptyString(body.subject)) return 'An email subject is required for email campaigns';
+  return null;
+}
+export function validateNotificationCreate(body = {}) {
+  if (!isNonEmptyString(body.title) || !isNonEmptyString(body.message)) return 'title and message are required';
+  return null;
+}
+export function validateFeedbackCreate(body = {}) {
+  const rating = Math.trunc(Number(body.rating));
+  if (!rating || rating < 1 || rating > 5) return 'rating must be between 1 and 5';
+  return null;
+}
+export function validateCustomerCreate(body = {}) {
+  if (!isNonEmptyString(body.name)) return 'name is required';
+  return null;
+}
+export const CAMPAIGN_STATUSES = ['draft', 'queued', 'scheduled', 'sending', 'sent', 'partial', 'failed', 'cancelled'];
+export const PAYMENT_STATUSES = ['paid', 'failed', 'refunded'];

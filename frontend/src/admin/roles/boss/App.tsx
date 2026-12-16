@@ -1,0 +1,29 @@
+import {
+  LayoutDashboard,
+  Megaphone,
+  Package,
+  Store,
+  TrendingUp,
+  Users,
+  Utensils,
+  CreditCard,
+} from 'lucide-react';
+import { BossPortal } from './pages/Overview';
+import type { PortalConfig } from '../types';
+
+export const bossPortal: PortalConfig = {
+  key: 'boss',
+  name: 'Boss',
+  description: 'Business performance, staff oversight and outlet operations.',
+  overview: BossPortal,
+  navigation: [
+    { label: 'Business overview', path: '', page: 'dashboard', icon: LayoutDashboard },
+    { label: 'Orders', path: 'orders', page: 'orders', icon: Package },
+    { label: 'Customers', path: 'customers', page: 'customers', icon: Users },
+    { label: 'Campaigns', path: 'campaigns', page: 'campaigns', icon: Megaphone },
+    { label: 'Menu & products', path: 'menu', page: 'menu', icon: Utensils },
+    { label: 'Outlets', path: 'outlets', page: 'outlets', icon: Store },
+    { label: 'Payments', path: 'payments', page: 'payments', icon: CreditCard },
+    { label: 'Reports', path: 'reports', page: 'reports', icon: TrendingUp },
+  ],
+};

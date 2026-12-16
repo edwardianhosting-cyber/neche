@@ -1,0 +1,21 @@
+{
+  "name": "neches-kitchen-email-service",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Neche's Kitchen transactional email service (deploy on Fly.io). Called only by the main backend with a shared secret.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "check": "node --check src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "nodemailer": "^10.6.6"
+  }
+}

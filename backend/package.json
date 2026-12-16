@@ -1,0 +1,29 @@
+{
+  "name": "neches-kitchen-backend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "migrate": "node sql/migrations/run-migrations.js",
+    "seed": "node sql/seeds/seed.js",
+    "import-menu": "node scripts/import-neches-menu.js",
+    "reset-data": "node scripts/reset-transactional-data.js",
+    "test": "node --test tests/",
+    "check": "node scripts/check-syntax.js"
+  },
+  "dependencies": {
+    "cloudinary": "^2.11.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "multer": "^2.0.1",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "pg-mem": "^2.9.1"
+  }
+}

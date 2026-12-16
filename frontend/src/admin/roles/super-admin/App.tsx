@@ -1,0 +1,47 @@
+import {
+  Activity,
+  Bike,
+  ChefHat,
+  CreditCard,
+  Gift,
+  Heart,
+  LayoutDashboard,
+  MessageCircle,
+  Send,
+  Settings,
+  ShoppingBag,
+  Store,
+  TrendingUp,
+  Users,
+  Utensils,
+  Globe2,
+  ScrollText,
+} from 'lucide-react';
+import { SuperAdminPortal } from './pages/Overview';
+import type { PortalConfig } from '../types';
+
+export const superAdminPortal: PortalConfig = {
+  key: 'super-admin',
+  name: 'Super Admin',
+  description: 'Organization-wide access, staff, outlets and platform controls.',
+  overview: SuperAdminPortal,
+  navigation: [
+    { label: 'Staff & system', path: '', page: 'dashboard', icon: LayoutDashboard },
+    { label: 'Orders', path: 'orders', page: 'orders', icon: ShoppingBag },
+    { label: 'Point of sale', path: 'pos', page: 'pos', icon: CreditCard },
+    { label: 'Kitchen', path: 'kitchen', page: 'kitchen', icon: ChefHat },
+    { label: 'Delivery', path: 'delivery', page: 'delivery', icon: Bike },
+    { label: 'Customers', path: 'customers', page: 'customers', icon: Users },
+    { label: 'Loyalty', path: 'loyalty', page: 'loyalty', icon: Gift },
+    { label: 'Feedback', path: 'feedback', page: 'feedback', icon: MessageCircle },
+    { label: 'Campaigns', path: 'campaigns', page: 'campaigns', icon: Send },
+    { label: 'Menu & products', path: 'menu', page: 'menu', icon: Utensils },
+    { label: 'Outlets', path: 'outlets', page: 'outlets', icon: Store },
+    { label: 'Payments', path: 'payments', page: 'payments', icon: CreditCard },
+    { label: 'Audit logs', path: 'audit', page: 'audit', icon: ScrollText },
+    { label: 'Reports', path: 'reports', page: 'reports', icon: TrendingUp },
+    { label: 'Settings', path: 'settings', page: 'settings', icon: Settings },
+    { label: 'Content studio', path: 'content', page: 'content', icon: Globe2 },
+    { label: 'Customer storefront', path: 'storefront', page: 'storefront', icon: Activity },
+  ],
+};
