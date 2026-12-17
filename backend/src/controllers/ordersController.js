@@ -18,9 +18,7 @@ import { createOrderQrPayload, hashOrderQrPayload, qrExpiry, verifyOrderQrPayloa
 const NEXT_STATUS = {
   New: 'Preparing',
   Preparing: 'Ready',
-  Ready: 'Assigned',
-  Assigned: 'Picked up',
-  'Picked up': 'Out for delivery',
+  Ready: 'Out for delivery',
   'Out for delivery': 'Delivered',
 };
 const PREVIOUS_FOR_TARGET = Object.fromEntries(Object.entries(NEXT_STATUS).map(([prev, next]) => [next, prev]));
@@ -28,8 +26,6 @@ const PREVIOUS_FOR_TARGET = Object.fromEntries(Object.entries(NEXT_STATUS).map((
 const TARGET_ROLES = {
   Preparing: ['chef', 'super-admin'],
   Ready: ['chef', 'super-admin'],
-  Assigned: ['dispatch'],
-  'Picked up': ['dispatch', 'super-admin'],
   'Out for delivery': ['dispatch', 'super-admin'],
   Delivered: ['dispatch', 'super-admin'],
   Completed: ['system'],
@@ -37,8 +33,8 @@ const TARGET_ROLES = {
 // Cancellation is a side exit before pickup. Dispatch/customer can never cancel.
 const CANCELLABLE_FROM = {
   chef: ['New', 'Preparing', 'Ready'],
-  boss: ['New', 'Preparing', 'Ready', 'Assigned'],
-  'super-admin': ['New', 'Preparing', 'Ready', 'Assigned'],
+  boss: ['New', 'Preparing', 'Ready'],
+  'super-admin': ['New', 'Preparing', 'Ready'],
 };
 const STAFF_DISCOUNT_ROLES = ['chef', 'boss', 'super-admin'];
 
@@ -301,25 +297,15 @@ export async function setOrderStatus(req, res) {
       if (status === 'Assigned') throw conflict('Order has already been claimed or is not ready for dispatch');
       throw conflict(`Invalid transition from ${previousStatus} to ${status}; expected ${expectedPrevious} -> ${status}`);
     }
-    if (status === 'Assigned') {
+    if (status === 'Out for delivery') {
       if (order.fulfilment === 'Pickup') throw forbidden('Pickup orders cannot be assigned to a delivery rider');
       patch.rider_id = req.user.sub;
       patch.rider_name = req.user.name || '';
       patch.claimed_at = true;
     }
-    if (['Picked up', 'Out for delivery', 'Delivered'].includes(status)) {
-      if (role === 'dispatch' && order.rider_id && String(order.rider_id) !== String(req.user.sub)) {
-        throw forbidden('Only the rider assigned to this order can update its delivery progress');
-      }
-      // Legacy Assigned orders created before rider fields existed have no
-      // rider yet: the first rider to pick up adopts the delivery.
-      if (role === 'dispatch' && !order.rider_id && status === 'Picked up') {
-        patch.rider_id = req.user.sub;
-        patch.rider_name = req.user.name || '';
-        patch.claimed_at = true;
-      }
+    if (role === 'dispatch' && order.rider_id && String(order.rider_id) !== String(req.user.sub)) {
+      throw forbidden('Only the rider assigned to this order can update its delivery progress');
     }
-    if (status === 'Picked up') patch.picked_up_at = true;
     if (status === 'Delivered') patch.delivered_at = true;
   }
 
@@ -335,7 +321,7 @@ export async function setOrderStatus(req, res) {
   });
   if (!updated) {
     // Lost a race (e.g. another rider claimed the order first).
-    throw status === 'Assigned'
+    throw status === 'Out for delivery'
       ? conflict('Order has already been claimed by another rider')
       : conflict(`Order status changed; cannot move from ${previousStatus} to ${status}`);
   }
@@ -346,7 +332,7 @@ export async function setOrderStatus(req, res) {
       ? `Order ${order.tracking_code || order.id} is ready for dispatch pickup.`
       : `Order ${order.tracking_code || order.id} is now ${updated.status}.`,
     recipientRole: status === 'Ready' && order.fulfilment === 'Delivery' ? 'dispatch' : 'all',
-    recipientUserId: status === 'Assigned' ? order.rider_id || req.user.sub : null,
+    recipientUserId: status === 'Out for delivery' ? order.rider_id || req.user.sub : null,
     eventType: status === 'Cancelled' ? 'order_cancelled' : 'order_status',
     link: status === 'Ready' && order.fulfilment === 'Delivery' ? 'ready-orders' : 'orders',
     entityType: 'order',
