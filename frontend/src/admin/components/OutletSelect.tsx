@@ -7,11 +7,12 @@ type OutletSelectProps = {
   outlets: string[];
   label?: string;
   className?: string;
+  disabled?: boolean;
 };
 
 // Custom dark-themed outlet dropdown (not a native <select>).
 // Options always include "All outlets" plus every outlet name supplied.
-export function OutletSelect({ value, onChange, outlets, label = 'VIEW PERFORMANCE FOR', className = '' }: OutletSelectProps) {
+export function OutletSelect({ value, onChange, outlets, label = 'VIEW PERFORMANCE FOR', className = '', disabled = false }: OutletSelectProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const options = useMemo(
@@ -35,11 +36,11 @@ export function OutletSelect({ value, onChange, outlets, label = 'VIEW PERFORMAN
 
   return (
     <div className={`nk-outlet-select ${className}`} ref={ref}>
-      <button type="button" className="nk-outlet-select__trigger" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="nk-outlet-select__trigger" aria-expanded={open} aria-haspopup="listbox" disabled={disabled} onClick={() => setOpen((v) => !v)}>
         <span><small>{label}</small><b>{value || 'All outlets'}</b></span>
-        <ChevronDown size={17} />
+        <ChevronDown size={17} className="nk-outlet-select__chevron" />
       </button>
-      {open && (
+      {open && !disabled && (
         <div className="nk-outlet-select__menu" role="listbox">
           {options.map((o) => (
             <button

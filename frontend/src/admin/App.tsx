@@ -185,7 +185,7 @@ export function AdminApp() {
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [customerName, setCustomerName] = useState('');
-  const [outletNames, setOutletNames] = useState<string[]>(['UI Main Gate', 'UI Second Gate']);
+  const [outletNames, setOutletNames] = useState<string[]>([]);
   const chefOutlet = user?.role === 'chef' ? (user.outlet_name || '') : '';
 
   const visibleOrders = useMemo(
@@ -324,8 +324,10 @@ export function AdminApp() {
       } catch { /* keep demo menu offline */ }
       try {
         const list = await outletsApi.list();
-        if (!cancelled && list.length) setOutletNames(list.filter((o) => !o.archived_at).map((o) => o.name));
-      } catch { /* keep default outlet names */ }
+        if (!cancelled) setOutletNames(list.filter((o) => !o.archived_at).map((o) => o.name));
+      } catch {
+        if (!cancelled) setOutletNames([]);
+      }
     })();
     const timer = window.setInterval(() => {
       if (!document.hidden) void loadLive();
@@ -482,7 +484,7 @@ export function AdminApp() {
         <strong>{pageTitle}</strong>
       </div>
       <div className="top-actions">
-        {(portal.key === 'super-admin' || portal.key === 'boss') && (
+        {(portal.key === 'super-admin') && (
           <OutletSelect value={outlet} onChange={setOutlet} outlets={outletNames} label="OUTLET" />
         )}
         {user.role !== 'chef' && (
@@ -500,7 +502,7 @@ export function AdminApp() {
   );
 
   const routePages: Partial<Record<PortalPageKey, ReactNode>> = {
-    orders: portal?.key === 'dispatch' ? <ReadyOrdersPage orders={orders} changeStatus={changeStatus} flash={flash} /> : <OrdersPage orders={orders} visibleOrders={visibleOrders} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} outlet={outlet} setOutlet={setOutlet} outletNames={outletNames} changeStatus={changeStatus} navigate={navigate} ordersDate={ordersDate} setOrdersDate={setOrdersDate} />,
+    orders: portal?.key === 'dispatch' ? <ReadyOrdersPage orders={orders} changeStatus={changeStatus} flash={flash} /> : <OrdersPage visibleOrders={visibleOrders} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} outlet={outlet} setOutlet={setOutlet} outletNames={outletNames} changeStatus={changeStatus} navigate={navigate} ordersDate={ordersDate} setOrdersDate={setOrdersDate} />,
     pos: <PosPage menuItems={editableMenuItems} category={category} setCategory={setCategory} query={query} setQuery={setQuery} cart={cart} addToCart={addToCart} setCart={setCart} customerName={customerName} setCustomerName={setCustomerName} createOrder={createOrder} cartTotal={cartTotal} money={money} outletNames={user?.role === 'chef' && chefOutlet ? [chefOutlet] : outletNames} flash={flash} />,
     kitchen: <KitchenPage menuItems={editableMenuItems} setMenuItems={setEditableMenuItems} money={money} flash={flash} />,
     ready: <ChefReadyPage orders={orders} />,
@@ -511,11 +513,11 @@ export function AdminApp() {
     profile: portal?.key === 'chef' ? <ChefProfilePage flash={flash} /> : <RiderProfilePage flash={flash} />,
     payments: <PaymentsPage flash={flash} />,
     audit: <AuditPage flash={flash} />,
-    customers: <CustomersPage query={query} setQuery={setQuery} />,
+    customers: <CustomersPage query={query} setQuery={setQuery} flash={flash} />,
     loyalty: <LoyaltyPage flash={flash} />,
     feedback: <FeedbackPage flash={flash} />,
     campaigns: <CampaignsPage flash={flash} />,
-    menu: <MenuPage menuItems={editableMenuItems} setMenuItems={setEditableMenuItems} category={category} setCategory={setCategory} money={money} flash={flash} readOnly={portal?.key === 'boss'} />,
+    menu: <MenuPage setMenuItems={setEditableMenuItems} category={category} setCategory={setCategory} money={money} flash={flash} />,
     content: <ContentStudioPage flash={flash} />,
     outlets: <OutletsPage setOutlet={setOutlet} flash={flash} />,
     reports: <ReportsPage flash={flash} />,

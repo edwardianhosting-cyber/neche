@@ -29,7 +29,7 @@ export async function createOutlet(req, res) {
     email: cleanEmail(email),
     hours: cleanString(hours, 80),
     status: cleanString(status, 30),
-    deliveryFee: delivery_fee !== undefined ? Number(delivery_fee) || 0 : undefined,
+    deliveryFee: delivery_fee === null ? null : delivery_fee !== undefined ? Number(delivery_fee) || 0 : undefined,
   });
   await audit(req, 'outlet.create', 'outlet', outlet.id);
   return res.status(201).json(outlet);
@@ -37,6 +37,9 @@ export async function createOutlet(req, res) {
 
 export async function updateOutlet(req, res) {
   const { name, address, phone, email, status, hours, delivery_fee } = req.body || {};
+  if (delivery_fee !== undefined && delivery_fee !== null && (!Number.isFinite(Number(delivery_fee)) || Number(delivery_fee) < 0)) {
+    throw badRequest('delivery_fee must be a non-negative number or null');
+  }
   const outlet = await outletModel.update(req.params.id, {
     name: name ? cleanString(name, 120) : null,
     address: address ? cleanString(address, 300) : null,
@@ -44,7 +47,7 @@ export async function updateOutlet(req, res) {
     email: email !== undefined ? cleanEmail(email) : undefined,
     status: status ? cleanString(status, 30) : null,
     hours: hours ? cleanString(hours, 80) : null,
-    deliveryFee: delivery_fee !== undefined ? Number(delivery_fee) || 0 : undefined,
+    deliveryFee: delivery_fee === null ? null : delivery_fee !== undefined ? Number(delivery_fee) || 0 : undefined,
   });
   if (!outlet) throw notFound('Outlet not found');
   await audit(req, 'outlet.update', 'outlet', req.params.id);

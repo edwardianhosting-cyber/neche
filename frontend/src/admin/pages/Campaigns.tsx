@@ -39,16 +39,20 @@ export function CampaignsPage({ flash }: CampaignsProps) {
   const [sending, setSending] = useState(false);
   const [history, setHistory] = useState<Campaign[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const [retryingId, setRetryingId] = useState('');
+  const [cancellingId, setCancellingId] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
+    setHistoryError('');
     try {
       const rows = await campaignsApi.list();
       setHistory(rows as Campaign[]);
-    } catch {
+    } catch (err) {
       setHistory([]);
+      setHistoryError(err instanceof Error ? err.message : 'Could not load campaign history.');
     } finally {
       setHistoryLoading(false);
     }
@@ -120,6 +124,19 @@ export function CampaignsPage({ flash }: CampaignsProps) {
     }
   };
 
+  const cancelCampaign = async (campaign: Campaign) => {
+    setCancellingId(campaign.id);
+    try {
+      await campaignsApi.setStatus(campaign.id, 'cancelled');
+      flash(`Campaign "${campaign.name || 'Untitled campaign'}" cancelled.`);
+      await loadHistory();
+    } catch (err) {
+      flash('Could not cancel campaign: ' + (err instanceof Error ? err.message : 'network error'));
+    } finally {
+      setCancellingId('');
+    }
+  };
+
   return (
     <div className="page-content campaign-composer-page">
       <div className="campaign-banner">
@@ -169,11 +186,14 @@ export function CampaignsPage({ flash }: CampaignsProps) {
         </div>
 
         <div className="campaign-schedule-row">
-          <label style={{ display: 'grid', gap: 7, color: '#aab8ae', fontSize: 11, fontWeight: 600 }}>
-            <span>Schedule for (optional)</span>
-            <input type="datetime-local" value={scheduledFor} onChange={(e) => setScheduledFor(e.target.value)} />
+          <div className="campaign-schedule-info">
+            <span className="campaign-schedule-icon"><CalendarClock size={17} /></span>
+            <div><b>Schedule for later</b><small>Leave blank to send now. Only customers opted in to this channel will receive the campaign.</small></div>
+          </div>
+          <label className="campaign-schedule-field">
+            <span>Send date & time</span>
+            <div className="campaign-schedule-input"><CalendarClock size={16} /><input type="datetime-local" value={scheduledFor} onChange={(e) => setScheduledFor(e.target.value)} /></div>
           </label>
-          <small style={{ color: '#9aaa9f' }}>Only customers who opted in to marketing on this channel will receive it.</small>
         </div>
 
         <div className="campaign-compose-footer">
@@ -196,7 +216,8 @@ export function CampaignsPage({ flash }: CampaignsProps) {
           <button type="button" className="outline-btn" onClick={() => void loadHistory()} disabled={historyLoading}>Refresh</button>
         </div>
         {historyLoading && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>Loading campaign history…</p>}
-        {!historyLoading && history.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No campaigns yet. Sent and scheduled campaigns will appear here.</p>}
+        {!historyLoading && historyError && <p className="form-notice" style={{ margin: '0 20px 18px' }}>Could not load campaign history: {historyError}</p>}
+        {!historyLoading && !historyError && history.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No campaigns yet. Sent and scheduled campaigns will appear here.</p>}
         {history.map((c) => (
           <div className="campaign-history-row" key={c.id}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -215,6 +236,13 @@ export function CampaignsPage({ flash }: CampaignsProps) {
               <div>
                 <button type="button" className="outline-btn" onClick={() => void retry(c)} disabled={retryingId === c.id}>
                   <RotateCcw size={14} /> {retryingId === c.id ? 'Retrying…' : 'Retry campaign'}
+                </button>
+              </div>
+            )}
+            {['draft', 'queued', 'scheduled'].includes(c.status) && (
+              <div>
+                <button type="button" className="outline-btn danger-action" onClick={() => void cancelCampaign(c)} disabled={cancellingId === c.id}>
+                  {cancellingId === c.id ? 'Cancelling…' : 'Cancel campaign'}
                 </button>
               </div>
             )}

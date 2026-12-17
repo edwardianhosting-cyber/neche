@@ -130,6 +130,7 @@ export async function adjustLoyalty(req, res) {
   if (!Number.isFinite(points)) throw badRequest('points must be a number');
   const updated = await customerModel.adjustLoyalty(req.params.id, points, cleanString(req.body.reason, 200));
   if (!updated) throw notFound('Customer not found');
+  await audit(req, 'customer.loyalty.adjust', 'customer', req.params.id);
   return res.json(updated);
 }
 

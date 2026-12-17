@@ -99,7 +99,13 @@ export async function setCampaignStatus(req, res) {
   if (!MANUAL_STATUSES.includes(req.body.status)) {
     throw conflict('Delivery statuses are recorded from provider responses and cannot be set manually');
   }
+  const current = await campaignModel.findById(req.params.id);
+  if (!current) throw notFound('Campaign not found');
+  if (req.body.status === 'cancelled' && !['draft', 'queued', 'scheduled'].includes(current.status)) {
+    throw conflict('Only draft, queued or scheduled campaigns can be cancelled');
+  }
   const campaign = await campaignModel.updateStatus(req.params.id, req.body.status);
   if (!campaign) throw notFound('Campaign not found');
+  await audit(req, `campaign.${req.body.status}`, 'campaign', campaign.id);
   return res.json(campaign);
 }

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { settingsApi } from '../../lib/api';
 
 type ReportsProps = { flash: (msg: string) => void };
 const money = (n: unknown) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 type Preset = { label: string; range: () => { from: string; to: string } };
 const PRESETS: Preset[] = [
@@ -24,21 +24,22 @@ export function ReportsPage({ flash }: ReportsProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError('');
-    try {
-      const { from, to } = PRESETS[presetIdx].range();
-      setData(await settingsApi.reports({ from, to }));
-    } catch {
-      setError('Could not load reports from the server.');
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
+    setData(null);
+    const { from, to } = PRESETS[presetIdx].range();
+    settingsApi.reports({ from, to })
+      .then((report) => { if (!cancelled) setData(report); })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? `Could not load reports: ${err.message}` : 'Could not load reports from the server.');
+        }
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [presetIdx]);
-
-  useEffect(() => { void load(); }, [load]);
 
   const metrics = (data?.metrics || {}) as Row;
   const byOutlet = ((data?.byOutlet || []) as Row[]);

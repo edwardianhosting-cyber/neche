@@ -5679,3 +5679,367 @@ body { min-width:320px; }
 }
 .app-shell .brand-mark{width:48px!important;height:48px!important}
 
+/* Dispatch profile and delivery history */
+.role-dispatch .rider-profile-page,.role-dispatch .rider-history-page{max-width:1220px}
+.role-dispatch .rider-profile-page>.page-actions,.role-dispatch .rider-history-page>.page-actions{align-items:center;margin-bottom:23px}
+.role-dispatch .rider-profile-identity,.role-dispatch .rider-profile-card,.role-dispatch .rider-history-panel,.role-dispatch .rider-history-stat{background:#202a26;border:1px solid #35443b;border-radius:16px;box-shadow:0 10px 28px #00000017;color:#edf3ee}
+.role-dispatch .rider-profile-identity{position:relative;overflow:hidden;padding:0;margin-bottom:16px}
+.role-dispatch .rider-profile-identity:before{position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#d87540,#f1b36c 55%,#6db68a);content:""}
+.role-dispatch .rider-profile-identity .profile-header{display:flex;align-items:center;gap:22px;padding:27px 28px}
+.role-dispatch .rider-profile-identity .profile-avatar{position:relative;display:grid;place-items:center;flex:0 0 94px;width:94px;height:94px;border:3px solid #3d5648;border-radius:50%;background:#293c31;color:#f1ad77}
+.role-dispatch .rider-profile-identity .profile-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.role-dispatch .rider-profile-identity .avatar-initials{font:800 27px Manrope,sans-serif}
+.role-dispatch .rider-profile-identity .avatar-upload{position:absolute;right:-8px;bottom:-7px;display:flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid #52675a;border-radius:20px;background:#304239;color:#edf3ee;font-size:9px;font-weight:700;white-space:nowrap;cursor:pointer}
+.role-dispatch .rider-profile-identity .profile-info{min-width:0;flex:1}
+.role-dispatch .rider-profile-identity .profile-info h3{margin:0 0 8px;color:#f4f7f3;font:800 22px Manrope,sans-serif;letter-spacing:-.5px}
+.role-dispatch .rider-profile-identity .profile-info p{display:inline-flex;align-items:center;gap:6px;margin:0 15px 5px 0;color:#a8b7ac;font-size:11px}
+.role-dispatch .rider-profile-identity .profile-info p svg{color:#d98a56}
+.role-dispatch .rider-profile-identity .profile-role{display:grid;justify-items:end;gap:11px;align-self:stretch}
+.role-dispatch .rider-profile-identity .profile-role>span:first-child{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #405448;border-radius:9px;background:#29382f;color:#c5d6c9;font-size:10px;font-weight:700;text-transform:capitalize}
+.role-dispatch .rider-profile-identity .profile-role>span:first-child svg{color:#e58a4e}
+.role-dispatch .rider-account-status{display:flex;align-items:center;gap:7px;color:#a8b7ac;font-size:10px;font-weight:700}
+.role-dispatch .rider-account-status i{width:7px;height:7px;border-radius:50%;background:#89958d}
+.role-dispatch .rider-account-status.is-online{color:#9fe0b4}
+.role-dispatch .rider-account-status.is-online i{background:#42be79;box-shadow:0 0 0 4px #42be7920}
+.role-dispatch .rider-profile-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);align-items:start;gap:16px}
+.role-dispatch .rider-profile-card{padding:22px}
+.role-dispatch .rider-profile-card-heading{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid #35443b}
+.role-dispatch .rider-profile-icon,.role-dispatch .rider-history-stat-icon{display:grid;flex:0 0 40px;width:40px;height:40px;place-items:center;border:1px solid #42574a;border-radius:12px;background:#293c31;color:#e58a4e}
+.role-dispatch .rider-profile-card-heading h3,.role-dispatch .rider-history-toolbar-title h3,.role-dispatch .rider-history-results-heading h3{margin:0;color:#f1f5f1;font:750 15px Manrope,sans-serif;letter-spacing:-.2px}
+.role-dispatch .rider-profile-card-heading p,.role-dispatch .rider-history-toolbar-title p,.role-dispatch .rider-history-results-heading p{margin:4px 0 0;color:#9aaa9f;font-size:10px;line-height:1.55}
+.role-dispatch .rider-profile-card .profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:19px 0}
+.role-dispatch .rider-profile-card .profile-fields label{display:grid;align-content:start;gap:7px;color:#c5d0c8;font-size:10px;font-weight:700}
+.role-dispatch .rider-profile-card .profile-fields input{box-sizing:border-box;width:100%;min-height:43px;padding:11px 12px;border:1px solid #405047;border-radius:9px;background:#19241f;color:#edf3ee;font:500 11px "DM Sans",sans-serif;outline:none}
+.role-dispatch .rider-profile-card .profile-fields input:focus{border-color:#d87540;box-shadow:0 0 0 3px #d8754022}
+.role-dispatch .rider-profile-card .profile-fields input:disabled{background:#252f2a;color:#819087;cursor:not-allowed}
+.role-dispatch .rider-profile-card .profile-fields input::placeholder{color:#79877d}
+.role-dispatch .rider-profile-card .profile-fields .rider-profile-email{grid-column:1/-1}
+.role-dispatch .rider-profile-card .profile-fields label small{color:#88968c;font-size:9px;font-weight:400}
+.role-dispatch .rider-profile-card-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:15px;border-top:1px solid #35443b}
+.role-dispatch .rider-profile-card-footer>span{display:flex;align-items:center;gap:6px;color:#9aaa9f;font-size:9px}
+.role-dispatch .rider-profile-card-footer>span svg{color:#86c99b}
+.role-dispatch .rider-profile-card-footer .primary-btn,.role-dispatch .rider-profile-card-footer .outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:9px 13px;border-radius:9px;font-size:10px;font-weight:700;white-space:nowrap}
+.role-dispatch .rider-profile-card-footer button:disabled,.role-dispatch .rider-history-reset:disabled{opacity:.5;cursor:not-allowed}
+.role-dispatch .rider-security-card .profile-fields{grid-template-columns:1fr}
+.role-dispatch .rider-history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 16px}
+.role-dispatch .rider-history-stat{display:flex;align-items:center;gap:13px;padding:16px 18px}
+.role-dispatch .rider-history-stat>div{display:grid;gap:5px;min-width:0}
+.role-dispatch .rider-history-stat small{color:#9aaa9f;font-size:10px}
+.role-dispatch .rider-history-stat strong{overflow:hidden;color:#f1f5f1;font:800 20px Manrope,sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.role-dispatch .rider-history-stat:nth-child(3) strong{font-size:18px}
+.role-dispatch .rider-history-panel{overflow:hidden;padding:0}
+.role-dispatch .rider-history-toolbar{padding:21px 22px 19px;border-bottom:1px solid #35443b}
+.role-dispatch .rider-history-toolbar-title{display:flex;align-items:center;gap:12px;margin-bottom:17px}
+.role-dispatch .rider-history-filters{display:grid;grid-template-columns:repeat(2,minmax(130px,.7fr)) minmax(220px,1.4fr);gap:11px}
+.role-dispatch .rider-history-filters>label{display:grid;gap:6px;color:#aebbb2;font-size:9px;font-weight:700}
+.role-dispatch .rider-history-filters input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:9px 10px;border:1px solid #405047;border-radius:8px;background:#19241f;color:#edf3ee;font:500 10px "DM Sans",sans-serif;color-scheme:dark;outline:none}
+.role-dispatch .rider-history-filters input:focus{border-color:#d87540;box-shadow:0 0 0 3px #d8754022}
+.role-dispatch .rider-history-search>div{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border:1px solid #405047;border-radius:8px;background:#19241f;color:#89968d}
+.role-dispatch .rider-history-search>div:focus-within{border-color:#d87540;box-shadow:0 0 0 3px #d8754022}
+.role-dispatch .rider-history-search input{min-height:38px;padding:8px 0;border:0;background:transparent;box-shadow:none!important}
+.role-dispatch .rider-history-results{padding:19px 22px 0}
+.role-dispatch .rider-history-results-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.role-dispatch .rider-history-results-heading h3{font-size:13px}
+.role-dispatch .rider-history-loading{display:flex;align-items:center;gap:7px;color:#9aaa9f;font-size:9px;font-weight:700}
+.role-dispatch .rider-history-loading span{width:7px;height:7px;border-radius:50%;background:#e58a4e;animation:rider-loading-pulse 1s ease-in-out infinite alternate}
+@keyframes rider-loading-pulse{to{opacity:.35;transform:scale(.75)}}
+.role-dispatch .rider-history-table-wrap{overflow:auto}
+.role-dispatch .rider-history-table-wrap table{min-width:770px}
+.role-dispatch .rider-history-table-wrap th{padding:12px 11px;font-size:8px;letter-spacing:.7px;white-space:nowrap}
+.role-dispatch .rider-history-table-wrap td{padding:13px 11px;font-size:10px;white-space:nowrap}
+.role-dispatch .rider-history-order{color:#f3a06e}
+.role-dispatch .rider-history-fee{color:#a5ddb6}
+.role-dispatch .rider-history-table-wrap .status.cancelled{background:#50312e;color:#f0a197}
+.role-dispatch .rider-history-table-wrap .status.delivered,.role-dispatch .rider-history-table-wrap .status.completed{background:#214b37;color:#9ee4b9}
+.role-dispatch .rider-history-empty{display:grid;justify-items:center;gap:7px;padding:36px 15px 40px;text-align:center}
+.role-dispatch .rider-history-empty>span{display:grid;width:44px;height:44px;place-items:center;margin-bottom:4px;border:1px solid #405448;border-radius:14px;background:#29382f;color:#e58a4e}
+.role-dispatch .rider-history-empty strong{color:#edf3ee;font-size:12px}
+.role-dispatch .rider-history-empty p{margin:0;color:#9aaa9f;font-size:10px}
+.role-dispatch .rider-history-error{margin:0 0 15px}
+.role-dispatch .rider-history-note{display:flex;align-items:center;gap:8px;margin-top:8px;padding:14px 0 16px;border-top:1px solid #35443b;color:#9aaa9f;font-size:9px;line-height:1.5}
+.role-dispatch .rider-history-note svg{flex:0 0 auto;color:#88c99d}
+.role-dispatch .rider-history-reset{display:inline-flex;align-items:center;gap:7px}
+@media(max-width:900px){
+  .role-dispatch .rider-profile-grid{grid-template-columns:1fr}
+}
+@media(max-width:700px){
+  .role-dispatch .rider-profile-identity .profile-header{align-items:flex-start;gap:15px;padding:23px 18px}
+  .role-dispatch .rider-profile-identity .profile-avatar{flex-basis:76px;width:76px;height:76px}
+  .role-dispatch .rider-profile-identity .profile-info h3{font-size:18px}
+  .role-dispatch .rider-profile-identity .profile-info p{display:flex;margin:0 0 6px;font-size:10px}
+  .role-dispatch .rider-profile-identity .profile-role{display:none}
+  .role-dispatch .rider-profile-card{padding:17px}
+  .role-dispatch .rider-history-summary{gap:8px}
+  .role-dispatch .rider-history-stat{align-items:flex-start;flex-direction:column;gap:10px;padding:13px}
+  .role-dispatch .rider-history-stat-icon{flex-basis:34px;width:34px;height:34px}
+  .role-dispatch .rider-history-stat strong,.role-dispatch .rider-history-stat:nth-child(3) strong{font-size:15px}
+  .role-dispatch .rider-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .role-dispatch .rider-history-search{grid-column:1/-1}
+  .role-dispatch .rider-history-toolbar{padding:17px 15px}
+  .role-dispatch .rider-history-results{padding:17px 15px 0}
+}
+@media(max-width:450px){
+  .role-dispatch .rider-profile-identity .profile-header{flex-wrap:wrap}
+  .role-dispatch .rider-profile-identity .profile-info{flex-basis:calc(100% - 92px)}
+  .role-dispatch .rider-profile-card .profile-fields{grid-template-columns:1fr}
+  .role-dispatch .rider-profile-card .profile-fields .rider-profile-email{grid-column:auto}
+  .role-dispatch .rider-profile-card-footer{align-items:stretch;flex-direction:column}
+  .role-dispatch .rider-profile-card-footer .primary-btn,.role-dispatch .rider-profile-card-footer .outline-btn{width:100%}
+  .role-dispatch .rider-history-reset{padding:9px 11px;font-size:9px}
+  .role-dispatch .rider-history-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .role-dispatch .rider-history-stat{padding:10px}
+  .role-dispatch .rider-history-stat small{font-size:8px;line-height:1.35}
+  .role-dispatch .rider-history-stat strong,.role-dispatch .rider-history-stat:nth-child(3) strong{font-size:12px}
+}
+
+.role-boss .boss-menu-categories{margin-bottom:15px}
+.role-boss .boss-menu-editor{padding:21px;margin-bottom:17px}
+.role-boss .boss-menu-editor .panel-heading{margin-bottom:15px}
+.role-boss .boss-menu-editor-actions,.role-boss .boss-menu-item-actions,.role-boss .customer-directory-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role-boss .boss-menu-item{position:relative;overflow:hidden}
+.role-boss .boss-menu-item.is-unavailable{opacity:.72}
+.role-boss .boss-menu-item-actions{margin-top:13px;padding-top:11px;border-top:1px solid #35443b}
+.role-boss .boss-menu-item-actions .outline-btn,.role-boss .boss-menu-editor-actions .outline-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:33px;padding:7px 9px;font-size:9px}
+.role-boss .boss-menu-item-actions .danger-action{color:#f09b8d;border-color:#7b4b43}
+.role-boss .boss-menu-message{margin:12px 0;color:#a8b7ac;font-size:12px}
+.role-boss .boss-menu-empty{padding:26px}
+.role-boss .boss-menu-empty strong{color:#f1f5f1}
+.role-boss .boss-menu-empty p{margin:7px 0 0;color:#9aaa9f;font-size:11px}
+.role-boss .customer-directory-actions{justify-content:flex-end}
+.role-boss .customer-create-fields{margin-top:14px}
+.role-boss .customer-create-fields .customer-create-error{grid-column:1/-1}
+.role-boss .customer-create-actions{display:flex;align-items:end;gap:8px}
+.role-boss .customer-create-actions .primary-btn,.role-boss .customer-create-actions .outline-btn{min-height:40px;padding:9px 12px}
+.role-boss .customer-loyalty-adjust{display:grid;grid-template-columns:minmax(180px,1fr) minmax(110px,.55fr) minmax(180px,1fr) auto;align-items:end;gap:11px;padding:15px 20px;margin-bottom:16px;border:1px solid #35443b;border-radius:11px;background:#1b2922}
+.role-boss .customer-loyalty-adjust>div{display:grid;gap:4px;padding-bottom:4px}
+.role-boss .customer-loyalty-adjust>div b{color:#f1f5f1;font-size:11px}
+.role-boss .customer-loyalty-adjust>div small{color:#9aaa9f;font-size:9px;line-height:1.45}
+.role-boss .customer-loyalty-adjust label{display:grid;gap:6px;color:#aab8ae;font-size:9px;font-weight:650}
+.role-boss .customer-loyalty-adjust input{box-sizing:border-box;width:100%;min-height:38px;padding:9px 10px;border:1px solid #405248;border-radius:8px;background:#202a26;color:#edf3ee;font:500 10px "DM Sans",sans-serif}
+.role-boss .customer-loyalty-adjust .outline-btn{min-height:38px;padding:8px 11px;font-size:9px;white-space:nowrap}
+@media(max-width:700px){
+  .role-boss .boss-menu-item-actions{align-items:stretch}
+  .role-boss .boss-menu-item-actions .outline-btn{flex:1}
+  .role-boss .customer-directory-actions{justify-content:flex-start}
+  .role-boss .customer-create-actions{grid-column:1/-1}
+  .role-boss .customer-loyalty-adjust{grid-template-columns:repeat(2,minmax(0,1fr));padding:13px}
+  .role-boss .customer-loyalty-adjust>div{grid-column:1/-1}
+  .role-boss .customer-loyalty-adjust .outline-btn{grid-column:1/-1}
+}
+
+.role-boss .boss-filter-row{
+  position:relative;
+  z-index:30;
+  display:grid;
+  grid-template-columns:minmax(155px,.65fr) minmax(360px,1.35fr) auto;
+  align-items:center;
+  gap:15px;
+  padding:15px 16px;
+  margin-bottom:17px;
+  border:1px solid #35443b;
+  border-radius:14px;
+  background:linear-gradient(125deg,#222e28,#1c2923);
+  box-shadow:0 10px 28px #00000017;
+}
+.role-boss .boss-filter-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.role-boss .boss-filter-heading>span,.role-boss .order-filter-label>span{
+  display:grid;
+  flex:0 0 38px;
+  width:38px;
+  height:38px;
+  place-items:center;
+  border:1px solid #475b4d;
+  border-radius:11px;
+  background:#293a30;
+  color:#e58a4e;
+}
+.role-boss .boss-filter-heading>div,.role-boss .order-filter-label>div{display:grid;gap:4px;min-width:0}
+.role-boss .boss-filter-heading b,.role-boss .order-filter-label b{color:#f0f4ef;font-size:11px}
+.role-boss .boss-filter-heading small,.role-boss .order-filter-label small{color:#9aaa9f;font-size:9px;line-height:1.4}
+.role-boss .boss-filter-controls{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(200px,1fr);align-items:center;gap:9px;min-width:0}
+.role-boss .boss-filter-controls .nk-outlet-select{width:100%;min-width:0}
+.role-boss .boss-filter-controls .nk-outlet-select__trigger{
+  display:flex;
+  width:100%;
+  min-height:46px;
+  align-items:center;
+  justify-content:space-between;
+  gap:9px;
+  padding:8px 11px;
+  border:1px solid #405248;
+  border-radius:10px;
+  background:#19251f;
+  color:#edf3ee;
+  text-align:left;
+  cursor:pointer;
+}
+.role-boss .boss-filter-controls .nk-outlet-select__trigger>span{display:grid;gap:3px;min-width:0}
+.role-boss .boss-filter-controls .nk-outlet-select__trigger small{color:#9aaa9f;font-size:8px;letter-spacing:.6px}
+.role-boss .boss-filter-controls .nk-outlet-select__trigger b{overflow:hidden;color:#f0f4ef;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.role-boss .boss-filter-controls .nk-outlet-select__menu{z-index:110;width:100%;max-height:260px;overflow:auto;padding:5px;border:1px solid #43574a;border-radius:10px;background:#17231d;box-shadow:0 14px 32px #0008}
+.role-boss .boss-filter-controls .nk-outlet-select__menu button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:0;border-radius:7px;background:transparent;color:#dce6de;text-align:left;font-size:10px;cursor:pointer}
+.role-boss .boss-filter-controls .nk-outlet-select__menu button:hover,.role-boss .boss-filter-controls .nk-outlet-select__menu button.selected{background:#2b4436;color:#f3a06e}
+.role-boss .boss-filter-quick{display:grid;gap:6px;min-width:0}
+.role-boss .boss-filter-quick>span{color:#87968b;font-size:8px;font-weight:800;letter-spacing:1px}
+.role-boss .boss-preset-row{display:flex;align-items:center;gap:4px}
+.role-boss .boss-preset-row button{
+  min-height:31px;
+  padding:7px 9px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:#aab8ae;
+  font:650 9px "DM Sans",sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
+}
+.role-boss .boss-preset-row button:hover{border-color:#405448;background:#26362d;color:#eef3ef}
+.role-boss .boss-preset-row button.active{border-color:#596c58;background:#354b3c;color:#f3ad7a}
+.role-boss .nk-date-picker{position:relative;z-index:1;min-width:0}
+.role-boss .nk-date-picker__trigger{
+  display:flex;
+  width:100%;
+  min-height:46px;
+  align-items:center;
+  gap:9px;
+  padding:9px 11px;
+  border:1px solid #405248;
+  border-radius:10px;
+  background:#19251f;
+  color:#e7eee8;
+  font:600 10px "DM Sans",sans-serif;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.role-boss .nk-date-picker__trigger:hover,.role-boss .nk-date-picker__trigger[aria-expanded="true"]{border-color:#687c68;background:#202f27}
+.role-boss .nk-date-picker__trigger:focus-visible{outline:2px solid #e58a4e;outline-offset:2px}
+.role-boss .nk-date-picker__trigger svg:first-child{flex:0 0 auto;color:#e58a4e}
+.role-boss .nk-date-picker__trigger span{overflow:hidden;flex:1;color:#f0f4ef;text-overflow:ellipsis;white-space:nowrap}
+.role-boss .nk-date-picker__trigger svg:last-child{flex:0 0 auto;color:#9aaa9f}
+.role-boss .nk-date-picker__backdrop{position:fixed;inset:0;z-index:100;background:#08100c72;backdrop-filter:blur(2px)}
+.role-boss .nk-date-picker__panel{
+  position:absolute;
+  top:calc(100% + 9px);
+  left:0;
+  z-index:101;
+  width:min(340px,calc(100vw - 28px));
+  padding:15px;
+  border:1px solid #43574a;
+  border-radius:15px;
+  background:#17231d;
+  color:#edf3ee;
+  box-shadow:0 22px 55px #0009;
+  animation:bossDatePickerIn .16s ease-out;
+}
+.role-boss .nk-date-picker__panel--right{right:0;left:auto}
+@keyframes bossDatePickerIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.role-boss .nk-date-picker__modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;border:1px solid #34463a;border-radius:9px;background:#111b16}
+.role-boss .nk-date-picker__modes button{min-height:32px;border:0;border-radius:6px;background:transparent;color:#9aaa9f;font:650 9px "DM Sans",sans-serif;cursor:pointer}
+.role-boss .nk-date-picker__modes button.active{background:#304238;color:#f3a06e}
+.role-boss .nk-date-picker__presets{display:flex;gap:5px;overflow-x:auto;padding:0 0 11px;margin-bottom:11px;border-bottom:1px solid #304038}
+.role-boss .nk-date-picker__presets button{flex:0 0 auto;padding:7px 8px;border:1px solid #3b4e42;border-radius:7px;background:#202e26;color:#b9c9bd;font:600 8px "DM Sans",sans-serif;cursor:pointer}
+.role-boss .nk-date-picker__presets button:hover{border-color:#72866e;background:#2c4034;color:#f3a06e}
+.role-boss .nk-date-picker__month{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+.role-boss .nk-date-picker__month b{color:#f0f4ef;font:750 12px Manrope,sans-serif}
+.role-boss .nk-date-picker__month button{display:grid;width:30px;height:30px;place-items:center;border:1px solid #37493e;border-radius:8px;background:#202e26;color:#dce6de;cursor:pointer}
+.role-boss .nk-date-picker__month button:hover{border-color:#788b73;color:#f3a06e}
+.role-boss .nk-date-picker__grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.role-boss .nk-date-picker__weekdays{margin-bottom:5px}
+.role-boss .nk-date-picker__weekdays span{display:grid;height:25px;place-items:center;color:#839388;font-size:8px;font-weight:750}
+.role-boss .nk-date-picker__grid:not(.nk-date-picker__weekdays) button{display:grid;min-width:0;height:34px;place-items:center;border:1px solid transparent;border-radius:8px;background:transparent;color:#dce6de;font:600 9px "DM Sans",sans-serif;cursor:pointer}
+.role-boss .nk-date-picker__grid:not(.nk-date-picker__weekdays) button:hover{border-color:#536b59;background:#283a30}
+.role-boss .nk-date-picker__grid:not(.nk-date-picker__weekdays) button.in-range{border-radius:0;background:#263c2f;color:#c5e1ca}
+.role-boss .nk-date-picker__grid:not(.nk-date-picker__weekdays) button.selected{border-color:#d87540;border-radius:8px;background:#d87540;color:#fff;font-weight:800}
+.role-boss .nk-date-picker__draft{min-height:34px;margin-top:10px;padding:9px 10px;border:1px solid #35473c;border-radius:8px;background:#1d2b23;color:#b8c8bc;font-size:9px}
+.role-boss .nk-date-picker__actions{display:flex;justify-content:space-between;gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid #304038}
+.role-boss .nk-date-picker__actions button{display:inline-flex;min-height:35px;align-items:center;justify-content:center;padding:8px 10px;border-radius:8px;font-size:9px}
+.role-boss .nk-date-picker__actions button:disabled{opacity:.45;cursor:not-allowed}
+.role-boss .order-date-panel{position:relative;z-index:30;display:grid;grid-template-columns:minmax(230px,1fr) minmax(200px,.8fr) minmax(200px,.8fr);align-items:center;gap:16px;overflow:visible;padding:18px 20px;margin-bottom:13px}
+.role-boss .order-date-intro{min-width:0}
+.role-boss .order-date-intro h3{margin:5px 0;color:#f1f5f1;font:750 16px Manrope,sans-serif}
+.role-boss .order-date-intro p{max-width:480px;margin:0;color:#9aaa9f;font-size:10px;line-height:1.5}
+.role-boss .order-date-control{display:grid;min-width:0;gap:6px}
+.role-boss .order-date-control>span{color:#8e9d92;font-size:8px;font-weight:800;letter-spacing:.9px}
+.role-boss .order-date-control .nk-outlet-select{width:100%;min-width:0}
+.role-boss .order-date-control .nk-outlet-select__trigger{min-height:46px}
+.role-boss .order-filters-row{position:relative;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:13px 15px;margin-bottom:14px}
+.role-boss .order-filter-label{display:flex;align-items:center;gap:9px;min-width:145px}
+.role-boss .order-filter-label>span{flex-basis:34px;width:34px;height:34px;border-radius:10px}
+.role-boss .order-filters-row .filter-tabs{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;padding:2px 1px 5px}
+.role-boss .order-filters-row .filter-tabs button{flex:0 0 auto;min-height:31px;padding:7px 10px;border:1px solid #394b3f;border-radius:8px;background:#1b2922;color:#9eafa3;font:650 9px "DM Sans",sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.role-boss .order-filters-row .filter-tabs button:hover{border-color:#687b68;background:#27382e;color:#edf3ee}
+.role-boss .order-filters-row .filter-tabs button.chosen{border-color:#855b3d;background:#46372c;color:#f3ad7a}
+.role-boss .campaign-schedule-row{display:grid;grid-template-columns:minmax(230px,1fr) minmax(260px,.8fr);align-items:center;gap:18px;padding:16px;margin-top:16px;border:1px solid #35483c;border-radius:12px;background:linear-gradient(120deg,#1d2b23,#19251f)}
+.role-boss .campaign-schedule-info{display:flex;align-items:center;gap:11px;min-width:0}
+.role-boss .campaign-schedule-icon{display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid #475b4d;border-radius:11px;background:#293a30;color:#e58a4e}
+.role-boss .campaign-schedule-info>div{display:grid;gap:4px}
+.role-boss .campaign-schedule-info b{color:#edf3ee;font-size:11px}
+.role-boss .campaign-schedule-info small{max-width:410px;color:#9aaa9f;font-size:9px;line-height:1.5}
+.role-boss .campaign-schedule-field{display:grid;gap:6px;color:#aab8ae;font-size:9px;font-weight:700}
+.role-boss .campaign-schedule-input{display:flex;min-height:42px;align-items:center;gap:8px;padding:0 10px;border:1px solid #405248;border-radius:9px;background:#151f1a;color:#e58a4e;transition:border-color .15s ease,box-shadow .15s ease}
+.role-boss .campaign-schedule-input:focus-within{border-color:#d87540;box-shadow:0 0 0 3px #d8754022}
+.role-boss .campaign-schedule-input>svg{flex:0 0 auto}
+.role-boss .campaign-schedule-input input{width:100%;min-width:0;min-height:40px;padding:8px 0;border:0;outline:0;background:transparent;color:#edf3ee;color-scheme:dark;font:500 10px "DM Sans",sans-serif}
+@media(max-width:1120px){
+  .role-boss .boss-filter-row{grid-template-columns:minmax(150px,.6fr) minmax(0,1.4fr)}
+  .role-boss .boss-filter-quick{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center}
+  .role-boss .boss-filter-quick>span{white-space:nowrap}
+  .role-boss .boss-preset-row{flex-wrap:wrap}
+}
+@media(max-width:850px){
+  .role-boss .order-date-panel{grid-template-columns:1fr 1fr}
+  .role-boss .order-date-intro{grid-column:1/-1}
+  .role-boss .order-filters-row{grid-template-columns:1fr}
+  .role-boss .order-filter-label{min-width:0}
+  .role-boss .nk-date-picker__panel{right:0;left:auto}
+}
+@media(max-width:650px){
+  .role-boss .boss-filter-row{grid-template-columns:1fr;gap:12px;padding:13px}
+  .role-boss .boss-filter-controls{grid-template-columns:1fr 1fr}
+  .role-boss .boss-filter-quick{grid-template-columns:1fr;gap:5px}
+  .role-boss .boss-preset-row{overflow-x:auto;flex-wrap:nowrap;padding-bottom:3px}
+  .role-boss .order-date-panel{grid-template-columns:1fr;padding:15px}
+  .role-boss .order-date-intro{grid-column:auto}
+  .role-boss .campaign-schedule-row{grid-template-columns:1fr;gap:13px;padding:13px}
+}
+@media(max-width:420px){
+  .role-boss .boss-filter-controls{grid-template-columns:1fr}
+  .role-boss .boss-preset-row button{padding:7px 8px;font-size:8px}
+  .role-boss .nk-date-picker__panel{position:fixed;top:50%;right:auto;left:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 24px));animation:none}
+  .role-boss .order-filter-label{align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  .role-boss .nk-date-picker__panel{animation:none}
+  .role-boss .nk-date-picker__trigger,.role-boss .boss-preset-row button,.role-boss .order-filters-row .filter-tabs button{transition:none}
+}
+
+/* ---- Outlet dropdown: base styles for every portal and page ----
+   (previously only styled inside .boss-filter-controls, so on the Orders page
+   it rendered as an unstyled button with an in-flow list) */
+.nk-outlet-select{position:relative;width:100%;min-width:0}
+.nk-outlet-select__trigger{
+  display:flex;width:100%;min-height:46px;align-items:center;justify-content:space-between;gap:9px;
+  padding:8px 11px;border:1px solid #405248;border-radius:10px;background:#19251f;color:#edf3ee;
+  text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s;
+}
+.nk-outlet-select__trigger:hover{border-color:#5b7364}
+.nk-outlet-select__trigger:focus-visible,.nk-outlet-select__trigger[aria-expanded="true"]{outline:0;border-color:#e58a4e;box-shadow:0 0 0 3px #e58a4e26}
+.nk-outlet-select__trigger:disabled{opacity:.55;cursor:not-allowed}
+.nk-outlet-select__trigger>span{display:grid;gap:3px;min-width:0}
+.nk-outlet-select__trigger small{color:#9aaa9f;font-size:8px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.nk-outlet-select__trigger b{overflow:hidden;color:#f0f4ef;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.nk-outlet-select__chevron{flex:0 0 auto;color:#9aaa9f;transition:transform .15s}
+.nk-outlet-select__trigger[aria-expanded="true"] .nk-outlet-select__chevron{transform:rotate(180deg)}
+.nk-outlet-select__menu{
+  position:absolute;top:calc(100% + 6px);left:0;z-index:120;width:100%;min-width:200px;max-height:260px;overflow:auto;
+  padding:5px;border:1px solid #43574a;border-radius:10px;background:#17231d;box-shadow:0 14px 32px #0008;
+}
+.nk-outlet-select__menu button{
+  display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:0;border-radius:7px;
+  background:transparent;color:#dce6de;text-align:left;font:inherit;font-size:11px;cursor:pointer;
+}
+.nk-outlet-select__menu button:hover,.nk-outlet-select__menu button.selected{background:#2b4436;color:#f3a06e}
+.order-outlet-hint{display:block;margin-top:2px;color:#9aaa9f;font-size:9px}
+.order-outlet-hint.is-error{color:#f08a7a}

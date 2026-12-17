@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
-import { mapApiOrder, outletsApi, settingsApi } from '../../../../lib/api';
-import type { ApiOrder } from '../../../../lib/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Download, SlidersHorizontal } from 'lucide-react';
+import { mapApiOrder, ordersApi, outletsApi, padDateRange } from '../../../../lib/api';
+import type { Order } from '../../../../types/admin';
 import { OutletSelect } from '../../../../admin/components/OutletSelect';
 import { DateRangePicker } from '../../../../admin/components/DateRangePicker';
 import type { DateRange } from '../../../../admin/components/DateRangePicker';
@@ -12,6 +12,7 @@ type BossPortalProps = { flash: (msg: string) => void };
 const money = (n: number) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const displayMoney = (value: number, available: boolean) => available ? money(value) : '—';
 const dayOffset = (days: number) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -23,74 +24,166 @@ const thisMonth = (): DateRange => {
   return { from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to: isoDay(now) };
 };
 
-type OutletPerf = { outlet_name: string; orders: number; total_orders?: number; revenue: number | string; avg_order?: number | string; completed_orders?: number; cancelled_orders?: number };
-type TrendRow = { date: string; orders: number; revenue: number | string; completed_orders?: number; cancelled_orders?: number };
+type OutletPerf = { outlet_name: string; orders: number; revenue: number; avg_order: number; completed_orders: number; cancelled_orders: number };
+type TrendRow = { date: string; orders: number; revenue: number };
+type CustomerStats = { customers: number; repeat_customers: number; vip_customers: number };
 type Report = {
-  metrics?: { totalSales?: number; totalOrders?: number; averageOrderValue?: number; completedOrders?: number; cancelledOrders?: number };
-  byOutlet?: OutletPerf[];
-  trend?: TrendRow[];
-  customerStats?: { customers?: number; repeat_customers?: number; new_customers?: number; regular_customers?: number; vip_customers?: number };
-  recentOrders?: ApiOrder[];
+  metrics: { totalSales: number; totalOrders: number; averageOrderValue: number; completedOrders: number; cancelledOrders: number };
+  byOutlet: OutletPerf[];
+  trend: TrendRow[];
+  customerStats: CustomerStats;
+  recentOrders: Order[];
 };
+
+const COMPLETED = new Set(['Delivered', 'Completed']);
+const LIVE_REFRESH_MS = 15000;
+
+// Every card, chart and table on this page is built from the orders that match
+// the selected outlet and date range, so they always agree with the Orders page.
+function buildReport(all: Order[], range: DateRange, outlet: string): Report {
+  const orders = all.filter((o) => {
+    if (range && o.date && (o.date < range.from || o.date > range.to)) return false;
+    if (outlet !== 'All outlets' && o.outlet !== outlet) return false;
+    return true;
+  });
+  const active = orders.filter((o) => o.status !== 'Cancelled');
+  const totalSales = active.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+  const outletMap = new Map<string, OutletPerf>();
+  const trendMap = new Map<string, TrendRow>();
+  const customerOrders = new Map<string, number>();
+  for (const o of orders) {
+    const cancelled = o.status === 'Cancelled';
+    const value = cancelled ? 0 : Number(o.total) || 0;
+
+    const name = o.outlet || 'Unassigned';
+    const row = outletMap.get(name) || { outlet_name: name, orders: 0, revenue: 0, avg_order: 0, completed_orders: 0, cancelled_orders: 0 };
+    row.orders += 1;
+    row.revenue += value;
+    if (COMPLETED.has(o.status)) row.completed_orders += 1;
+    if (cancelled) row.cancelled_orders += 1;
+    outletMap.set(name, row);
+
+    const day = o.date || '';
+    if (day) {
+      const t = trendMap.get(day) || { date: day, orders: 0, revenue: 0 };
+      t.orders += 1;
+      t.revenue += value;
+      trendMap.set(day, t);
+    }
+
+    const key = (o.phone || o.email || o.customer || '').trim().toLowerCase();
+    if (key) customerOrders.set(key, (customerOrders.get(key) || 0) + 1);
+  }
+  const byOutlet = Array.from(outletMap.values())
+    .map((r) => {
+      const activeCount = r.orders - r.cancelled_orders;
+      return { ...r, avg_order: activeCount ? r.revenue / activeCount : 0 };
+    })
+    .sort((a, b) => b.revenue - a.revenue);
+  const counts = Array.from(customerOrders.values());
+
+  return {
+    metrics: {
+      totalSales,
+      totalOrders: orders.length,
+      averageOrderValue: active.length ? totalSales / active.length : 0,
+      completedOrders: orders.filter((o) => COMPLETED.has(o.status)).length,
+      cancelledOrders: orders.length - active.length,
+    },
+    byOutlet,
+    trend: Array.from(trendMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    customerStats: {
+      customers: counts.length,
+      repeat_customers: counts.filter((n) => n > 1).length,
+      vip_customers: counts.filter((n) => n >= 10).length,
+    },
+    recentOrders: [...orders]
+      .sort((a, b) => `${b.date || ''} ${b.time}`.localeCompare(`${a.date || ''} ${a.time}`))
+      .slice(0, 10),
+  };
+}
 
 export function BossPortal({ flash }: BossPortalProps) {
   const [selectedOutlet, setSelectedOutlet] = useState('All outlets');
-  const [outletNames, setOutletNames] = useState<string[]>(['UI Main Gate', 'UI Second Gate']);
+  const [outletNames, setOutletNames] = useState<string[]>([]);
+  const [outletLoadError, setOutletLoadError] = useState('');
   const [range, setRange] = useState<DateRange>(() => lastDays(7));
-  const [report, setReport] = useState<Report | null>(null);
+  const [fetched, setFetched] = useState<Order[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     outletsApi.list()
       .then((res) => {
         if (cancelled) return;
-        const names = (res as { name: string }[]).map((o) => o.name).filter(Boolean);
-        if (names.length) setOutletNames(names);
+        setOutletNames(res.filter((o) => !o.archived_at).map((o) => o.name).filter(Boolean));
+        setOutletLoadError('');
       })
-      .catch(() => { /* keep the two known outlets; analytics below still load live */ });
+      .catch((err) => {
+        if (!cancelled) setOutletLoadError(err instanceof Error ? err.message : 'Could not load outlets.');
+      });
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    if (!range) return;
-    let cancelled = false;
-    setLoading(true);
-    settingsApi.reports({
-      from: range.from,
-      to: range.to,
-      outlet: selectedOutlet === 'All outlets' ? undefined : selectedOutlet,
-    })
-      .then((res) => {
-        if (cancelled) return;
-        setReport(res as Report);
-        setLoadError('');
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setReport(null);
-        setLoadError('Live analytics are unavailable right now. Showing zeroed figures for the selected filters.');
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+  // Fetch live orders for the chosen outlet + date range. Runs again whenever a
+  // filter changes, and quietly refreshes in the background while the tab is open.
+  const load = useCallback(async (isCancelled: () => boolean, silent: boolean) => {
+    if (!silent) {
+      setLoading(true);
+      setFetched(null);
+      setLoadError('');
+    }
+    try {
+      const wide = padDateRange(range?.from, range?.to);
+      const rows = await ordersApi.list({
+        from: wide.from,
+        to: wide.to,
+        outlet: selectedOutlet === 'All outlets' ? undefined : selectedOutlet,
+      });
+      if (isCancelled()) return;
+      setFetched(rows.map(mapApiOrder));
+      setRefreshedAt(new Date());
+      setLoadError('');
+    } catch (err) {
+      if (isCancelled()) return;
+      if (!silent) setFetched(null);
+      setLoadError(`Live analytics are unavailable right now: ${err instanceof Error ? err.message : 'network error'}`);
+    } finally {
+      if (!isCancelled() && !silent) setLoading(false);
+    }
   }, [range, selectedOutlet]);
 
-  const metrics = report?.metrics || {};
-  const totalSales = Number(metrics.totalSales) || 0;
-  const totalOrders = Number(metrics.totalOrders) || 0;
-  const avgOrder = Number(metrics.averageOrderValue) || 0;
-  const completed = Number(metrics.completedOrders) || 0;
-  const cancelledOrders = Number(metrics.cancelledOrders) || 0;
+  useEffect(() => {
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+    void load(isCancelled, false);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load(isCancelled, true);
+    }, LIVE_REFRESH_MS);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [load]);
+
+  const report = useMemo(() => (fetched ? buildReport(fetched, range, selectedOutlet) : null), [fetched, range, selectedOutlet]);
+
+  const metrics = report?.metrics;
+  const totalSales = metrics?.totalSales ?? 0;
+  const totalOrders = metrics?.totalOrders ?? 0;
+  const avgOrder = metrics?.averageOrderValue ?? 0;
+  const completed = metrics?.completedOrders ?? 0;
+  const cancelledOrders = metrics?.cancelledOrders ?? 0;
   const outlets = report?.byOutlet || [];
-  const maxOutletRevenue = Math.max(1, ...outlets.map((o) => Number(o.revenue) || 0));
+  const maxOutletRevenue = Math.max(1, ...outlets.map((o) => o.revenue));
   const trend = (report?.trend || []).slice(-31);
-  const maxTrendRevenue = Math.max(1, ...trend.map((t) => Number(t.revenue) || 0));
-  const customerStats = report?.customerStats || {};
-  const recentOrders = useMemo(() => (report?.recentOrders || []).map(mapApiOrder), [report]);
+  const maxTrendRevenue = Math.max(1, ...trend.map((t) => t.revenue));
+  const customerStats = report?.customerStats;
+  const recentOrders = report?.recentOrders || [];
 
   const presets: { label: string; range: DateRange }[] = [
     { label: 'Today', range: lastDays(1) },
+    { label: 'Yesterday', range: { from: dayOffset(-1), to: dayOffset(-1) } },
     { label: 'Last 7 days', range: lastDays(7) },
     { label: 'Last 30 days', range: lastDays(30) },
     { label: 'This month', range: thisMonth() },
@@ -98,6 +191,7 @@ export function BossPortal({ flash }: BossPortalProps) {
   const activePreset = presets.find((p) => p.range?.from === range?.from && p.range?.to === range?.to)?.label;
 
   const exportReport = () => {
+    if (!report) return;
     const rows: (string | number)[][] = [
       ['Neche\'s Kitchen business report'],
       ['Outlet filter', selectedOutlet],
@@ -112,7 +206,7 @@ export function BossPortal({ flash }: BossPortalProps) {
       ['Cancelled orders', cancelledOrders],
       [],
       ['Outlet', 'Orders', 'Sales', 'Avg order', 'Completed', 'Cancelled'],
-      ...outlets.map((o) => [o.outlet_name, Number(o.orders) || 0, Number(o.revenue) || 0, Math.round(Number(o.avg_order) || 0), Number(o.completed_orders) || 0, Number(o.cancelled_orders) || 0]),
+      ...outlets.map((o) => [o.outlet_name, o.orders, o.revenue, Math.round(o.avg_order), o.completed_orders, o.cancelled_orders]),
     ];
     const csv = rows.map((row) => row.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -130,40 +224,48 @@ export function BossPortal({ flash }: BossPortalProps) {
         <div>
           <span className="eyebrow">BOSS · BUSINESS MANAGEMENT</span>
           <h2>Business Overview</h2>
-          <p>Real performance from your orders, by outlet and date range.</p>
+          <p>Live performance from your orders, by outlet and date range{refreshedAt ? ` · updated ${refreshedAt.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}` : ''}.</p>
         </div>
-        <button className="primary-btn" onClick={exportReport}>
+        <button className="primary-btn" onClick={exportReport} disabled={!report || loading}>
           <Download size={15} /> Export report
         </button>
       </div>
 
-      <div className="boss-filter-row">
-        <OutletSelect value={selectedOutlet} onChange={setSelectedOutlet} outlets={outletNames} />
-        <DateRangePicker value={range} onApply={setRange} showPresets placeholder="Select date range" />
-        <div className="boss-preset-row">
+      {outletLoadError && <p className="form-notice">Could not load outlet filters: {outletLoadError}</p>}
+      <section className="boss-filter-row" aria-label="Business report filters">
+        <div className="boss-filter-heading">
+          <span><SlidersHorizontal size={17} /></span>
+          <div><b>Filter report</b><small>Choose an outlet and reporting period</small></div>
+        </div>
+        <div className="boss-filter-controls">
+          <OutletSelect value={selectedOutlet} onChange={setSelectedOutlet} outlets={outletNames} />
+          <DateRangePicker value={range} onApply={setRange} placeholder="Select date range" />
+        </div>
+        <div className="boss-filter-quick">
+          <span>QUICK RANGE</span>
+          <div className="boss-preset-row">
           {presets.map((p) => (
             <button key={p.label} type="button" className={activePreset === p.label ? 'active' : ''} onClick={() => setRange(p.range)}>
               {p.label}
             </button>
           ))}
+          </div>
         </div>
-      </div>
+      </section>
       {loadError && <p className="form-notice">{loadError}</p>}
       {loading && <p style={{ color: '#9aaa9f' }}>Loading live figures…</p>}
-
       <div className="stat-grid">
-        <div className="stat-card"><span>Total sales</span><strong>{money(totalSales)}</strong><small>Non-cancelled orders in range</small></div>
-        <div className="stat-card"><span>Total orders</span><strong>{totalOrders.toLocaleString('en-NG')}</strong><small>All statuses in range</small></div>
-        <div className="stat-card"><span>Average order value</span><strong>{money(avgOrder)}</strong><small>Per non-cancelled order</small></div>
-        <div className="stat-card"><span>Completed orders</span><strong>{completed.toLocaleString('en-NG')}</strong><small>Delivered and completed</small></div>
-        <div className="stat-card"><span>Cancelled orders</span><strong>{cancelledOrders.toLocaleString('en-NG')}</strong><small>Cancelled in range</small></div>
+        <div className="stat-card"><span>Total sales</span><strong>{displayMoney(totalSales, Boolean(report))}</strong><small>Non-cancelled orders in range</small></div>
+        <div className="stat-card"><span>Total orders</span><strong>{report ? totalOrders.toLocaleString('en-NG') : '—'}</strong><small>All statuses in range</small></div>
+        <div className="stat-card"><span>Average order value</span><strong>{displayMoney(avgOrder, Boolean(report))}</strong><small>Per non-cancelled order</small></div>
+        <div className="stat-card"><span>Completed orders</span><strong>{report ? completed.toLocaleString('en-NG') : '—'}</strong><small>Delivered and completed</small></div>
       </div>
 
       <div className="stat-grid compact-stats" style={{ marginTop: 16 }}>
-        <div className="stat-card"><span>Customers in period</span><strong>{Number(customerStats.customers) || 0}</strong><small>Distinct ordering customers</small></div>
-        <div className="stat-card"><span>Repeat customers</span><strong>{Number(customerStats.repeat_customers) || 0}</strong><small>More than one order in range</small></div>
-        <div className="stat-card"><span>Regular (3–9 orders)</span><strong>{Number(customerStats.regular_customers) || 0}</strong><small>In this period</small></div>
-        <div className="stat-card"><span>VIP (10+ orders)</span><strong>{Number(customerStats.vip_customers) || 0}</strong><small>In this period</small></div>
+        <div className="stat-card"><span>Cancelled orders</span><strong>{report ? cancelledOrders.toLocaleString('en-NG') : '—'}</strong><small>Cancelled in range</small></div>
+        <div className="stat-card"><span>Customers in period</span><strong>{report ? customerStats?.customers ?? 0 : '—'}</strong><small>Distinct ordering customers</small></div>
+        <div className="stat-card"><span>Repeat customers</span><strong>{report ? customerStats?.repeat_customers ?? 0 : '—'}</strong><small>More than one order in range</small></div>
+        <div className="stat-card"><span>VIP (10+ orders)</span><strong>{report ? customerStats?.vip_customers ?? 0 : '—'}</strong><small>In this period</small></div>
       </div>
 
       <section className="panel" style={{ marginTop: 20 }}>
@@ -173,17 +275,17 @@ export function BossPortal({ flash }: BossPortalProps) {
         {trend.length ? (
           <div className="boss-trend">
             {trend.map((t) => {
-              const revenue = Number(t.revenue) || 0;
+              const revenue = t.revenue;
               return (
-                <div className="boss-trend__col" key={String(t.date)}>
+                <div className="boss-trend__col" key={t.date}>
                   <b>{money(revenue)}</b>
                   <div className="boss-trend__bar" style={{ height: `${Math.max(3, Math.round((revenue / maxTrendRevenue) * 120))}px` }} />
-                  <small>{String(t.date).slice(5)}</small>
+                  <small>{t.date.slice(5)}</small>
                 </div>
               );
             })}
           </div>
-        ) : <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No sales recorded for these filters yet.</p>}
+        ) : <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>{report ? 'No sales recorded for these filters yet.' : 'Sales trend is unavailable until analytics load.'}</p>}
       </section>
 
       <section className="panel table-panel" style={{ marginTop: 20 }}>
@@ -202,20 +304,20 @@ export function BossPortal({ flash }: BossPortalProps) {
               <div className="report-info">
                 <div>
                   <b>{o.outlet_name}</b>
-                  <small>{Number(o.completed_orders) || 0} completed · {Number(o.cancelled_orders) || 0} cancelled</small>
+                  <small>{o.completed_orders} completed · {o.cancelled_orders} cancelled</small>
                 </div>
                 <div className="mini-bar">
-                  <i style={{ width: `${Math.round(((Number(o.revenue) || 0) / maxOutletRevenue) * 100)}%` }} />
+                  <i style={{ width: `${Math.round(((o.revenue) / maxOutletRevenue) * 100)}%` }} />
                 </div>
               </div>
               <div className="report-metrics">
-                <div><small>Orders</small><strong>{Number(o.orders) || 0}</strong></div>
-                <div><small>Sales</small><strong>{money(Number(o.revenue) || 0)}</strong></div>
-                <div><small>Avg order</small><strong>{money(Number(o.avg_order) || 0)}</strong></div>
+                <div><small>Orders</small><strong>{o.orders}</strong></div>
+                <div><small>Sales</small><strong>{money(o.revenue)}</strong></div>
+                <div><small>Avg order</small><strong>{money(o.avg_order)}</strong></div>
               </div>
             </div>
           ))}
-          {outlets.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No outlet sales for these filters yet.</p>}
+          {outlets.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>{report ? 'No outlet sales for these filters yet.' : 'Outlet performance is unavailable until analytics load.'}</p>}
         </div>
       </section>
 

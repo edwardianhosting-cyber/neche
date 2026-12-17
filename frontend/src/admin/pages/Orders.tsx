@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Download, X } from 'lucide-react';
+import { Search, Download, X, SlidersHorizontal } from 'lucide-react';
 import { OrdersTable } from './OrdersTable';
-import { mapApiOrder, ordersApi } from '../../lib/api';
+import { mapApiOrder, ordersApi, padDateRange } from '../../lib/api';
+import { outletsApi } from '../../lib/api';
 import type { ApiOrder, OrderEvent } from '../../lib/api';
 import { OutletSelect } from '../components/OutletSelect';
 import { DateRangePicker } from '../components/DateRangePicker';
@@ -9,7 +10,7 @@ import type { DateRange } from '../components/DateRangePicker';
 import type { Order } from '../../types/admin';
 
 type OrdersProps = {
-  orders: Order[]; visibleOrders: Order[]; query: string; setQuery: (v: string) => void;
+  visibleOrders: Order[]; query: string; setQuery: (v: string) => void;
   filter: string; setFilter: (v: string) => void; outlet: string; setOutlet: (v: string) => void;
   outletNames?: string[];
   changeStatus: (id: string, status: string) => void; navigate: (to: string) => void;
@@ -32,15 +33,38 @@ const exportCsv = (orders: Order[], range: DateRange) => {
   URL.revokeObjectURL(url);
 };
 
-export function OrdersPage({ orders, query, setQuery, filter, setFilter, outlet, setOutlet, outletNames = ['UI Main Gate', 'UI Second Gate'] }: OrdersProps) {
+export function OrdersPage({ query, setQuery, filter, setFilter, outlet, setOutlet, outletNames = [] }: OrdersProps) {
   const statuses = ['All', 'New', 'Preparing', 'Ready', 'Assigned', 'Picked up', 'Out for delivery', 'Delivered', 'Completed', 'Cancelled'];
   const [range, setRange] = useState<DateRange>(null);
-  const [fetched, setFetched] = useState<Order[] | null>(null);
+  const [fetched, setFetched] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [selected, setSelected] = useState<(ApiOrder & { payment_method?: string }) | null>(null);
   const [selectedEvents, setSelectedEvents] = useState<OrderEvent[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [fetchedOutletNames, setFetchedOutletNames] = useState<string[]>([]);
+  const [outletsLoading, setOutletsLoading] = useState(true);
+  const [outletLoadError, setOutletLoadError] = useState('');
+  const availableOutletNames = useMemo(
+    () => Array.from(new Set([...outletNames, ...fetchedOutletNames])),
+    [outletNames, fetchedOutletNames],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    outletsApi.list()
+      .then((rows) => {
+        if (cancelled) return;
+        setFetchedOutletNames(rows.filter((row) => !row.archived_at).map((row) => row.name));
+        setOutletLoadError('');
+      })
+      .catch((err) => {
+        if (!cancelled) setOutletLoadError(err instanceof Error ? err.message : 'Could not load outlets.');
+      })
+      .finally(() => { if (!cancelled) setOutletsLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const inspect = async (order: Order) => {
     setDetailLoading(true);
@@ -63,19 +87,27 @@ export function OrdersPage({ orders, query, setQuery, filter, setFilter, outlet,
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError('');
+    setFetched([]);
+    const wide = padDateRange(range?.from, range?.to);
     ordersApi.list({
-      from: range?.from || undefined,
-      to: range?.to || undefined,
+      from: wide.from,
+      to: wide.to,
       outlet: outlet === 'All outlets' ? undefined : outlet,
     })
       .then((res) => { if (!cancelled) setFetched(res.map(mapApiOrder)); })
-      .catch(() => { if (!cancelled) setFetched(null); })
+      .catch((err) => {
+        if (!cancelled) {
+          setFetched([]);
+          setLoadError(err instanceof Error ? err.message : 'Could not load orders.');
+        }
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [range, outlet]);
 
   const visible = useMemo(() => {
-    const base = fetched ?? orders;
+    const base = fetched;
     const q = query.trim().toLowerCase();
     return base.filter((o) => {
       if (range && o.date && (o.date < range.from || o.date > range.to)) return false;
@@ -84,7 +116,7 @@ export function OrdersPage({ orders, query, setQuery, filter, setFilter, outlet,
       if (q && !`${o.tracking_code || o.id} ${o.id} ${o.customer} ${o.phone || ''} ${o.email || ''} ${o.items} ${o.outlet}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [fetched, orders, range, outlet, filter, query]);
+  }, [fetched, range, outlet, filter, query]);
 
   const groups = useMemo(() => {
     const byDate = new Map<string, Order[]>();
@@ -104,24 +136,38 @@ export function OrdersPage({ orders, query, setQuery, filter, setFilter, outlet,
   return (
     <div className="page-content boss-orders-page">
       <section className="panel order-date-panel">
-        <div>
+        <div className="order-date-intro">
           <span className="eyebrow">ORDER ARCHIVE</span>
           <h3>View orders</h3>
           <p>Read-only order history. Pick a day or a date range to review previous days, weeks and months.</p>
         </div>
-        <DateRangePicker value={range} onApply={setRange} allowSingle showPresets placeholder="All dates" />
-        <OutletSelect value={outlet} onChange={setOutlet} outlets={outletNames} label="OUTLET" />
+        <div className="order-date-control">
+          <span>DATE RANGE</span>
+          <DateRangePicker value={range} onApply={setRange} allowSingle showPresets placeholder="All dates" />
+        </div>
+        <div className="order-date-control">
+          <span>OUTLET</span>
+          <OutletSelect value={outlet} onChange={setOutlet} outlets={availableOutletNames} label="Select outlet" disabled={outletsLoading && availableOutletNames.length === 0} />
+          {outletsLoading && availableOutletNames.length === 0 && <small className="order-outlet-hint">Loading outlets…</small>}
+          {outletLoadError && availableOutletNames.length === 0 && <small className="order-outlet-hint is-error">Could not load outlets: {outletLoadError}</small>}
+        </div>
       </section>
-      <div className="page-actions order-filters-row">
-        <div className="filter-tabs">{statuses.map((s) => <button key={s} type="button" className={filter === s ? 'chosen' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
-      </div>
+      <section className="panel order-filters-row" aria-label="Order status filters">
+        <div className="order-filter-label">
+          <span><SlidersHorizontal size={16} /></span>
+          <div><b>Filter by status</b><small>{visible.length} matching {visible.length === 1 ? 'order' : 'orders'}</small></div>
+        </div>
+        <div className="filter-tabs">{statuses.map((s) => <button key={s} type="button" aria-pressed={filter === s} className={filter === s ? 'chosen' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
+      </section>
       <section className="panel table-panel">
         <div className="table-toolbar">
           <div className="searchbox"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search order number, customer, phone or item..." /></div>
           <span style={{ color: '#9aaa9f', fontSize: 12 }}>{loading ? 'Loading…' : rangeLabel}</span>
-          <button type="button" className="outline-btn" onClick={() => exportCsv(visible, range)}><Download size={15} /> Export CSV</button>
+          <button type="button" className="outline-btn" onClick={() => exportCsv(visible, range)} disabled={loading || Boolean(loadError)}><Download size={15} /> Export CSV</button>
         </div>
-        {groups.map(([date, groupOrders]) => (
+        {loading && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>Loading orders…</p>}
+        {!loading && loadError && <p className="form-notice" style={{ margin: '0 20px 18px' }}>Could not load orders: {loadError}. Adjust filters or try again.</p>}
+        {!loading && !loadError && groups.map(([date, groupOrders]) => (
           <div className="order-date-group" key={date}>
             <h4>
               {date === 'Unknown date' ? date : new Date(`${date}T00:00:00`).toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -130,8 +176,8 @@ export function OrdersPage({ orders, query, setQuery, filter, setFilter, outlet,
             <OrdersTable orders={groupOrders} readOnly onSelect={(o) => void inspect(o)} />
           </div>
         ))}
-        {groups.length === 0 && <OrdersTable orders={[]} readOnly />}
-        <div className="table-footer">Showing {visible.length} of {(fetched ?? orders).length} orders <span>{rangeLabel}</span></div>
+        {!loading && !loadError && groups.length === 0 && <OrdersTable orders={[]} readOnly />}
+        <div className="table-footer">Showing {visible.length} of {fetched.length} orders <span>{rangeLabel}</span></div>
       </section>
       {(detailLoading || detailError || selected) && (
         <section className="panel" style={{ marginTop: 20 }}>

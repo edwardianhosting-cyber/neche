@@ -25,10 +25,10 @@ export const outletModel = {
       `UPDATE outlets
        SET name=COALESCE($2,name), address=COALESCE($3,address), phone=COALESCE($4,phone),
            email=COALESCE($5,email), status=COALESCE($6,status), hours=COALESCE($7,hours),
-           delivery_fee=COALESCE($8,delivery_fee),
+           delivery_fee=CASE WHEN $9::boolean THEN $8::numeric ELSE delivery_fee END,
            updated_at=NOW()
        WHERE id=$1 RETURNING *`,
-      [id, name, address, phone !== undefined ? phone : null, email !== undefined ? email : null, status, hours, deliveryFee !== undefined ? deliveryFee : null]
+      [id, name, address, phone !== undefined ? phone : null, email !== undefined ? email : null, status, hours, deliveryFee ?? null, deliveryFee !== undefined]
     );
     return q.rows[0] || null;
   },

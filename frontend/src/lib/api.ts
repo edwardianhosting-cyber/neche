@@ -80,6 +80,32 @@ export function formatOrderItems(items: unknown): string {
   }
   return '';
 }
+// The API may send order_date as a plain "YYYY-MM-DD" or as a full ISO timestamp
+// (e.g. "2026-12-17T08:00:00.000Z"). Everything in the UI (range filters, date
+// grouping, headings) expects a local "YYYY-MM-DD" day, so normalise it here.
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function normalizeOrderDate(orderDate?: string | null, created?: Date | null): string {
+  if (created && !Number.isNaN(created.getTime())) return localDay(created);
+  if (orderDate) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(orderDate)) return orderDate;
+    const parsed = new Date(orderDate);
+    if (!Number.isNaN(parsed.getTime())) return localDay(parsed);
+    return orderDate.slice(0, 10);
+  }
+  return localDay(new Date());
+}
+// The server and the browser can disagree about which calendar day an order belongs
+// to (different time zones). Ask the server for a window one day wider on each side,
+// then let the UI filter precisely by the local day shown to the user.
+export function padDateRange(from?: string, to?: string): { from?: string; to?: string } {
+  const shift = (v: string | undefined, days: number) => {
+    if (!v) return undefined;
+    const [y, m, d] = v.split('-').map(Number);
+    const dt = new Date(y, (m || 1) - 1, (d || 1) + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  };
+  return { from: shift(from, -1), to: shift(to, 1) };
+}
 export function mapApiOrder(o: ApiOrder) {
   const created = o.created_at ? new Date(o.created_at) : null;
   const itemCount = Array.isArray(o.items)
@@ -94,7 +120,7 @@ export function mapApiOrder(o: ApiOrder) {
     channel: o.channel || 'Website',
     time: created ? created.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' }) : '',
     outlet: o.outlet_name,
-    date: o.order_date || (created ? created.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)),
+    date: normalizeOrderDate(o.order_date, created),
     tracking_code: o.tracking_code || '',
     rider_id: o.rider_id || null,
     rider_name: o.rider_name || '',
@@ -227,6 +253,7 @@ export const campaignsApi = {
   list: () => get<Record<string, unknown>[]>('/campaigns'),
   create: (body: Record<string, unknown>) => post<{ campaign: Record<string, unknown>; delivery: string; note?: string; duplicate?: boolean }>('/campaigns', body),
   retry: (id: string) => post<{ campaign: Record<string, unknown>; delivery: string; note?: string }>(`/campaigns/${id}/retry`, {}),
+  setStatus: (id: string, status: string) => patch<Record<string, unknown>>(`/campaigns/${id}/status`, { status }),
 };
 export const customersApi = {
   list: () => get<{ customers: Record<string, unknown>[]; orderAggregates: Record<string, unknown>[] }>('/customers'),

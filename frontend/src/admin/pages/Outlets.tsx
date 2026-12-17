@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Store, Plus, ArrowLeft, Trash2, MapPin, Phone, Clock3, Save, Mail, Archive, RotateCcw, Users } from 'lucide-react';
 import { authApi, outletsApi, isUuid } from '../../lib/api';
 import type { ApiOrder, ApiOutlet } from '../../lib/api';
+import { useAuth } from '../../lib/AuthContext';
 
 type OutletsProps = { setOutlet: (v: string) => void; flash: (msg: string) => void };
 type Outlet = { id?: string; name: string; address: string; phone: string; email: string; hours: string; status: string; archived_at?: string | null; delivery_fee?: number | null };
-const seed: Outlet[] = [
-  { name: 'UI Main Gate', address: 'University of Ibadan, Ibadan, Oyo State', phone: '08000000001', email: '', hours: '8:00 AM – 10:00 PM', status: 'Operating' },
-  { name: 'UI Second Gate', address: 'University of Ibadan, Ibadan, Oyo State', phone: '08000000002', email: '', hours: '8:00 AM – 10:00 PM', status: 'Operating' },
-];
 const money = (n: number) => '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG');
 const toOutlet = (o: ApiOutlet): Outlet => ({
   id: o.id, name: o.name, address: o.address, phone: o.phone || '', email: o.email || '',
   hours: o.hours || '8:00 AM – 10:00 PM',
   status: o.archived_at ? 'Archived' : (o.status === 'Closed' ? 'Closed' : 'Operating'),
-  archived_at: o.archived_at || null,
+  archived_at: o.archived_at || null, delivery_fee: o.delivery_fee ?? null,
 });
 
 export function OutletsPage({ setOutlet, flash }: OutletsProps) {
-  const [outlets, setOutlets] = useState<Outlet[]>(seed);
+  const { user } = useAuth();
+  const [outlets, setOutlets] = useState<Outlet[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [staffError, setStaffError] = useState('');
+  const [statsError, setStatsError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -39,13 +42,17 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
   const [stats, setStats] = useState<{ orders: Record<string, unknown>; staff: Record<string, unknown>[]; recent_orders: ApiOrder[] } | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [staff, setStaff] = useState<Record<string, unknown>[]>([]);
+  const statsRequest = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
     outletsApi.list()
-      .then((rows) => { if (!cancelled && rows.length) setOutlets(rows.map(toOutlet)); })
-      .catch(() => { /* offline seed remains */ });
-    authApi.staff().then(setStaff).catch(() => setStaff([]));
+      .then((rows) => { if (!cancelled) setOutlets(rows.map(toOutlet)); })
+      .catch((err) => { if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Could not load outlets.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    authApi.staff()
+      .then((rows) => { if (!cancelled) setStaff(rows); })
+      .catch((err) => { if (!cancelled) setStaffError(err instanceof Error ? err.message : 'Could not load staff assignments.'); });
     return () => { cancelled = true; };
   }, []);
 
@@ -56,6 +63,7 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
     try {
       await authApi.assignStaffOutlet(staffId, outletName);
       setStaff((current) => current.map((member) => member.id === staffId ? { ...member, outlet_name: outletName } : member));
+      setStaffError('');
       flash('Chef outlet assignment updated.');
     } catch (err) {
       flash('Could not assign outlet: ' + (err instanceof Error ? err.message : 'network error'));
@@ -63,15 +71,18 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
   };
 
   const loadStats = useCallback(async (outlet: Outlet) => {
-    if (!outlet.id || !isUuid(outlet.id)) { setStats(null); return; }
+    const requestId = ++statsRequest.current;
+    setStats(null);
+    setStatsError('');
+    if (!outlet.id || !isUuid(outlet.id)) { setStatsLoading(false); return; }
     setStatsLoading(true);
     try {
       const res = await outletsApi.stats(outlet.id);
-      setStats(res);
-    } catch {
-      setStats(null);
+      if (requestId === statsRequest.current) setStats(res);
+    } catch (err) {
+      if (requestId === statsRequest.current) setStatsError(err instanceof Error ? err.message : 'Could not load outlet performance.');
     } finally {
-      setStatsLoading(false);
+      if (requestId === statsRequest.current) setStatsLoading(false);
     }
   }, []);
 
@@ -84,16 +95,23 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
 
   const add = async () => {
     if (!name.trim() || !address.trim()) { flash('Enter an outlet name and address.'); return; }
-    const draft: Outlet = { name: name.trim(), address: address.trim(), phone: phone.trim(), email: email.trim(), hours: hours.trim() || '8:00 AM – 10:00 PM', status: 'Operating' };
+    const fee = deliveryFee.trim() === '' ? null : Number(deliveryFee);
+    if (fee !== null && (!Number.isFinite(fee) || fee < 0)) { flash('Delivery fee must be a valid non-negative amount.'); return; }
+    setSaving(true);
     try {
-      const created = await outletsApi.create({ name: draft.name, address: draft.address, phone: draft.phone, email: draft.email, hours: draft.hours, delivery_fee: deliveryFee.trim() === '' ? null : Number(deliveryFee) });
+      const created = await outletsApi.create({
+        name: name.trim(), address: address.trim(), phone: phone.trim(), email: email.trim(),
+        hours: hours.trim() || '8:00 AM – 10:00 PM', delivery_fee: fee,
+      });
       setOutlets((v) => [...v, toOutlet(created)]);
       flash('Outlet added to the backend.');
     } catch (err) {
-      setOutlets((v) => [...v, draft]);
-      flash('Saved on this device (offline): ' + (err instanceof Error ? err.message : 'network error'));
+      flash('Could not add outlet: ' + (err instanceof Error ? err.message : 'network error'));
+      return;
+    } finally {
+      setSaving(false);
     }
-    setName(''); setAddress(''); setPhone(''); setEmail(''); setHours('8:00 AM – 10:00 PM'); setAdding(false);
+    setName(''); setAddress(''); setPhone(''); setEmail(''); setHours('8:00 AM – 10:00 PM'); setDeliveryFee(''); setAdding(false);
   };
 
   const saveDetails = async (outlet: Outlet) => {
@@ -106,62 +124,54 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
       delivery_fee: editDeliveryFee.trim() === '' ? null : Number(editDeliveryFee),
       status: editStatus === 'Archived' ? outlet.status : editStatus,
     };
-    if (outlet.id && isUuid(outlet.id)) {
-      try {
-        const updated = await outletsApi.update(outlet.id, body);
-        const mapped = toOutlet(updated);
-        setOutlets((v) => v.map((o) => (o.name === outlet.name ? mapped : o)));
-        setSelected(mapped.name);
-        flash('Outlet information updated.');
-        return;
-      } catch (err) {
-        flash('Update failed: ' + (err instanceof Error ? err.message : 'network error'));
-        return;
-      }
+    const fee = editDeliveryFee.trim() === '' ? null : Number(editDeliveryFee);
+    if (fee !== null && (!Number.isFinite(fee) || fee < 0)) { flash('Delivery fee must be a valid non-negative amount.'); return; }
+    if (!outlet.id || !isUuid(outlet.id)) { flash('This outlet cannot be updated until it has a live server record.'); return; }
+    setSaving(true);
+    try {
+      const updated = await outletsApi.update(outlet.id, { ...body, delivery_fee: fee });
+      const mapped = toOutlet(updated);
+      setOutlets((v) => v.map((o) => (o.name === outlet.name ? mapped : o)));
+      setSelected(mapped.name);
+      flash('Outlet information updated.');
+    } catch (err) {
+      flash('Update failed: ' + (err instanceof Error ? err.message : 'network error'));
+    } finally {
+      setSaving(false);
     }
-    setOutlets((v) => v.map((o) => (o.name === outlet.name ? { ...o, ...body } : o)));
-    flash('Outlet updated on this device (offline).');
   };
 
   const archive = async (outlet: Outlet) => {
-    if (outlet.id && isUuid(outlet.id)) {
-      try {
-        const updated = await outletsApi.archive(outlet.id);
-        setOutlets((v) => v.map((o) => (o.name === outlet.name ? toOutlet(updated) : o)));
-        flash('Outlet archived. Historical orders and sales are preserved.');
-        return;
-      } catch (err) {
-        flash('Archive failed: ' + (err instanceof Error ? err.message : 'network error'));
-        return;
-      }
+    if (!outlet.id || !isUuid(outlet.id)) { flash('This outlet cannot be archived until it has a live server record.'); return; }
+    if (!window.confirm(`Archive ${outlet.name}? Historical orders and sales will be preserved.`)) return;
+    try {
+      const updated = await outletsApi.archive(outlet.id);
+      setOutlets((v) => v.map((o) => (o.name === outlet.name ? toOutlet(updated) : o)));
+      flash('Outlet archived. Historical orders and sales are preserved.');
+    } catch (err) {
+      flash('Archive failed: ' + (err instanceof Error ? err.message : 'network error'));
     }
-    setOutlets((v) => v.map((o) => (o.name === outlet.name ? { ...o, status: 'Archived', archived_at: new Date().toISOString() } : o)));
-    flash('Outlet archived on this device (offline).');
   };
 
   const restore = async (outlet: Outlet) => {
-    if (outlet.id && isUuid(outlet.id)) {
-      try {
-        const updated = await outletsApi.restore(outlet.id);
-        setOutlets((v) => v.map((o) => (o.name === outlet.name ? toOutlet(updated) : o)));
-        flash('Outlet restored and operating again.');
-        return;
-      } catch (err) {
-        flash('Restore failed: ' + (err instanceof Error ? err.message : 'network error'));
-        return;
-      }
+    if (!outlet.id || !isUuid(outlet.id)) { flash('This outlet cannot be restored until it has a live server record.'); return; }
+    try {
+      const updated = await outletsApi.restore(outlet.id);
+      setOutlets((v) => v.map((o) => (o.name === outlet.name ? toOutlet(updated) : o)));
+      flash('Outlet restored and operating again.');
+    } catch (err) {
+      flash('Restore failed: ' + (err instanceof Error ? err.message : 'network error'));
     }
-    setOutlets((v) => v.map((o) => (o.name === outlet.name ? { ...o, status: 'Operating', archived_at: null } : o)));
   };
 
   const remove = async (outlet: Outlet) => {
-    if (outlet.id && isUuid(outlet.id)) {
-      try {
-        await outletsApi.remove(outlet.id);
-      } catch (err) {
-        flash('Delete failed: ' + (err instanceof Error ? err.message : 'network error'));
-        return;
-      }
+    if (!outlet.id || !isUuid(outlet.id)) { flash('This outlet cannot be deleted because it has no live server record.'); return; }
+    if (!window.confirm(`Permanently delete ${outlet.name}? This action cannot be undone.`)) return;
+    try {
+      await outletsApi.remove(outlet.id);
+    } catch (err) {
+      flash('Delete failed: ' + (err instanceof Error ? err.message : 'network error'));
+      return;
     }
     setOutlets((v) => v.filter((o) => o.name !== outlet.name));
     setSelected(null);
@@ -191,21 +201,23 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
           <label><span>Opening hours</span><input value={editHours} onChange={(e) => setEditHours(e.target.value)} /></label>
           <label><span>Delivery fee (₦, placeholder for Google Maps distance pricing)</span><input type="number" min="0" value={editDeliveryFee} onChange={(e) => setEditDeliveryFee(e.target.value)} placeholder="Leave blank to use global setting" /></label>
           <label><span>Operating status</span>
-            <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-              <option>Operating</option><option>Closed</option><option>Archived</option>
+            <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} disabled={Boolean(active.archived_at)}>
+              {active.archived_at && <option>Archived</option>}
+              <option>Operating</option><option>Closed</option>
             </select>
           </label>
         </div>
         <div className="outlet-detail-actions">
-          <button className="primary-btn" onClick={() => void saveDetails(active)}><Save size={15} /> Save changes</button>
+          <button className="primary-btn" onClick={() => void saveDetails(active)} disabled={saving}><Save size={15} /> Save changes</button>
           {!active.archived_at
-            ? <button className="outline-btn" onClick={() => void archive(active)}><Archive size={15} /> Archive outlet</button>
-            : <button className="outline-btn" onClick={() => void restore(active)}><RotateCcw size={15} /> Restore outlet</button>}
-          <button className="outline-btn danger-action" onClick={() => void remove(active)}><Trash2 size={15} /> Delete permanently</button>
+            ? <button className="outline-btn" onClick={() => void archive(active)} disabled={saving}><Archive size={15} /> Archive outlet</button>
+            : <button className="outline-btn" onClick={() => void restore(active)} disabled={saving}><RotateCcw size={15} /> Restore outlet</button>}
+          {user?.role === 'super-admin' && <button className="outline-btn danger-action" onClick={() => void remove(active)} disabled={saving}><Trash2 size={15} /> Delete permanently</button>}
         </div>
 
         <section className="outlet-chef-assignment">
           <div><h3>Chef outlet assignments</h3><p>Choose the outlet each chef manages. Orders are automatically isolated by this assignment.</p></div>
+          {staffError && <p className="form-notice">{staffError}</p>}
           {outletChefs.length === 0 ? <p>No chef accounts are available yet.</p> : outletChefs.map((chef) => (
             <div className="outlet-chef-row" key={String(chef.id)}>
               <div><b>{String(chef.name || 'Chef')}</b><small>{String(chef.email || '')}</small></div>
@@ -221,6 +233,7 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
       <section className="panel table-panel" style={{ marginTop: 20 }}>
         <div className="panel-heading"><div><h3>Outlet performance</h3><p>Live totals for {active.name}</p></div></div>
         {statsLoading && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>Loading outlet performance…</p>}
+        {statsError && <p className="form-notice" style={{ margin: '0 20px 18px' }}>Could not load outlet performance: {statsError}</p>}
         {stats && (
           <>
             <div className="stat-grid compact-stats" style={{ padding: '0 20px' }}>
@@ -276,10 +289,13 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
             <label><span>Opening hours</span><input value={hours} onChange={(e) => setHours(e.target.value)} /></label>
           <label><span>Delivery fee (₦, optional)</span><input type="number" min="0" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} placeholder="Leave blank for global default" /></label>
           </div>
-          <button className="primary-btn" onClick={() => void add()}>Save outlet</button>
+          <button className="primary-btn" onClick={() => void add()} disabled={saving}>{saving ? 'Saving…' : 'Save outlet'}</button>
         </section>
       )}
-      <div className="outlet-cards">
+      {loading && <p style={{ color: '#9aaa9f' }}>Loading outlets…</p>}
+      {loadError && <p className="form-notice">Could not load outlets: {loadError}. Refresh the page to try again.</p>}
+      {!loading && !loadError && outlets.length === 0 && <div className="panel empty-column">No outlets have been created yet. Add an outlet to get started.</div>}
+      {!loading && !loadError && outlets.length > 0 && <div className="outlet-cards">
         {outlets.map((o, i) => (
           <div className="outlet-card" key={o.id || o.name}>
             <div className={'outlet-photo ' + (i % 2 ? 'photo-two' : 'photo-one')}><Store size={30} /><span>{String(i + 1).padStart(2, '0')}</span></div>
@@ -294,7 +310,7 @@ export function OutletsPage({ setOutlet, flash }: OutletsProps) {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

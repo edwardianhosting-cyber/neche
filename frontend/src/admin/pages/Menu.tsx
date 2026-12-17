@@ -1,83 +1,206 @@
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Edit3, Plus, Trash2, X } from 'lucide-react';
 import type { MenuItem } from '../../types/admin';
 import { menuApi, mapMenuItemToAdmin } from '../../lib/api';
 
 type MenuProps = {
-  menuItems: MenuItem[];
   setMenuItems?: (items: MenuItem[]) => void;
   category: string;
   setCategory: (v: string) => void;
   money: (n: number) => string;
   flash: (msg: string) => void;
-  readOnly?: boolean;
 };
 
-export function MenuPage({ menuItems, setMenuItems, category, setCategory, money, flash, readOnly = false }: MenuProps) {
-  const categories = ['All', ...Array.from(new Set(menuItems.map((m) => m.category)))];
+const BASE_CATEGORIES = ['Rice meals', 'Proteins', 'Sides', 'Drinks', 'Swallow'];
+
+export function MenuPage({ setMenuItems, category, setCategory, money, flash }: MenuProps) {
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [busyId, setBusyId] = useState('');
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
   const [cat, setCat] = useState('Rice meals');
   const [price, setPrice] = useState('');
   const [description, setDescription] = useState('');
 
-  const add = async () => {
-    if (!name.trim() || !price || Number(price) <= 0) { flash('Give the dish a name and a positive price.'); return; }
-    try {
-      const created = await menuApi.create({ name: name.trim(), category: cat, price: Number(price), description: description.trim() });
-      if (setMenuItems) setMenuItems([...menuItems, mapMenuItemToAdmin(created)]);
-      flash(name.trim() + ' added to the live menu.');
-    } catch (err) {
-      if (setMenuItems) setMenuItems([...menuItems, { name: name.trim(), category: cat, price: Number(price), description: description.trim() }]);
-      flash('Saved on this device (offline): ' + (err instanceof Error ? err.message : 'network error'));
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set([...BASE_CATEGORIES, ...items.map((item) => item.category).filter(Boolean)]))],
+    [items],
+  );
+  const visibleItems = items.filter((item) => category === 'All' || item.category === category);
+
+  useEffect(() => {
+    let cancelled = false;
+    menuApi.list()
+      .then((rows) => {
+        if (cancelled) return;
+        const liveItems = rows.map(mapMenuItemToAdmin);
+        setItems(liveItems);
+        setMenuItems?.(liveItems);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Could not load the live menu.');
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [setMenuItems]);
+
+  const replaceItem = (item: MenuItem) => {
+    const updated = items.map((current) => current.id === item.id ? item : current);
+    setItems(updated);
+    setMenuItems?.(updated);
+    if (category !== 'All' && !updated.some((current) => current.category === category)) setCategory('All');
+  };
+
+  const resetForm = () => {
+    setName('');
+    setCat('Rice meals');
+    setPrice('');
+    setDescription('');
+    setAdding(false);
+    setEditing(null);
+  };
+
+  const beginEdit = (item: MenuItem) => {
+    setEditing(item);
+    setAdding(false);
+    setName(item.name);
+    setCat(item.category);
+    setPrice(String(item.price));
+    setDescription(item.description || '');
+  };
+
+  const saveItem = async () => {
+    const parsedPrice = Number(price);
+    if (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      flash('Enter a dish name and a valid price greater than zero.');
+      return;
     }
-    setAdding(false); setName(''); setPrice(''); setDescription('');
+    setSaving(true);
+    try {
+      if (editing?.id) {
+        const updated = await menuApi.update(editing.id, {
+          name: name.trim(), category: cat, price: parsedPrice, description: description.trim(),
+        });
+        replaceItem(mapMenuItemToAdmin(updated));
+        flash(`${name.trim()} updated on the live menu.`);
+      } else {
+        const created = await menuApi.create({
+          name: name.trim(), category: cat, price: parsedPrice, description: description.trim(),
+        });
+        const next = [...items, mapMenuItemToAdmin(created)];
+        setItems(next);
+        setMenuItems?.(next);
+        flash(`${name.trim()} added to the live menu.`);
+      }
+      resetForm();
+    } catch (err) {
+      flash(`Could not save menu item: ${err instanceof Error ? err.message : 'network error'}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleAvailability = async (item: MenuItem) => {
+    if (!item.id) return;
+    setBusyId(item.id);
+    try {
+      replaceItem(mapMenuItemToAdmin(await menuApi.setAvailability(item.id, item.available === false)));
+      flash(`${item.name} marked ${item.available === false ? 'available' : 'unavailable'}.`);
+    } catch (err) {
+      flash(`Could not update availability: ${err instanceof Error ? err.message : 'network error'}`);
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const removeItem = async (item: MenuItem) => {
+    if (!item.id || !window.confirm(`Permanently remove "${item.name}" from the menu?`)) return;
+    setBusyId(item.id);
+    try {
+      await menuApi.remove(item.id);
+      const next = items.filter((current) => current.id !== item.id);
+      setItems(next);
+      setMenuItems?.(next);
+      if (category !== 'All' && !next.some((current) => current.category === category)) setCategory('All');
+      flash(`${item.name} removed from the live menu.`);
+    } catch (err) {
+      flash(`Could not remove menu item: ${err instanceof Error ? err.message : 'network error'}`);
+    } finally {
+      setBusyId('');
+    }
   };
 
   return (
-    <div className="page-content">
+    <div className="page-content boss-menu-page">
       <div className="page-actions">
-        <div className="category-pills">
-          {categories.map((c) => (
-            <button key={c} className={category === c ? 'chosen' : ''} onClick={() => setCategory(c)}>{c}</button>
-          ))}
+        <div>
+          <span className="eyebrow">PRODUCT MANAGEMENT</span>
+          <h2>Menu & products</h2>
+          <p>Manage live prices, availability and the dishes customers can order.</p>
         </div>
-        {!readOnly && (
-          <button className="primary-btn" onClick={() => setAdding((v) => !v)}>
-            <span>+</span> Add menu item
-          </button>
-        )}
+        <button className="primary-btn" type="button" onClick={() => { setEditing(null); setAdding((current) => !current); setName(''); setPrice(''); setDescription(''); }} disabled={loading || Boolean(loadError)}>
+          <Plus size={16} /> Add menu item
+        </button>
       </div>
-      {!readOnly && adding && (
-        <section className="panel" style={{ marginBottom: 18 }}>
-          <div className="panel-heading"><div><h3>New menu item</h3><p>Appears on the customer menu immediately when saved.</p></div></div>
+
+      <div className="category-pills boss-menu-categories">
+        {categories.map((value) => (
+          <button key={value} type="button" className={category === value ? 'chosen' : ''} onClick={() => setCategory(value)}>{value}</button>
+        ))}
+      </div>
+
+      {(adding || editing) && (
+        <section className="panel boss-menu-editor">
+          <div className="panel-heading">
+            <div><h3>{editing ? 'Edit menu item' : 'Add a menu item'}</h3><p>Changes are published to the customer menu after saving.</p></div>
+            <button type="button" className="outline-btn" onClick={resetForm} aria-label="Close menu editor"><X size={15} /></button>
+          </div>
           <div className="campaign-fields">
             <label><span>Dish name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grilled fish" /></label>
             <label><span>Category</span><select value={cat} onChange={(e) => setCat(e.target.value)}>
-              {['Rice meals', 'Proteins', 'Sides', 'Drinks', 'Swallow'].map((x) => <option key={x}>{x}</option>)}
+              {Array.from(new Set([...BASE_CATEGORIES, ...items.map((item) => item.category).filter(Boolean)])).map((value) => <option key={value}>{value}</option>)}
             </select></label>
-            <label><span>Price (₦)</span><input type="number" min="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="3500" /></label>
+            <label><span>Price (₦)</span><input type="number" min="1" step="1" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="3500" /></label>
             <label><span>Description</span><input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Short description" /></label>
           </div>
-          <button className="primary-btn" onClick={() => void add()}><Plus size={15} /> Save to menu</button>
+          <div className="boss-menu-editor-actions">
+            <button className="primary-btn" type="button" onClick={() => void saveItem()} disabled={saving}><Check size={15} /> {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to menu'}</button>
+            <button className="outline-btn" type="button" onClick={resetForm} disabled={saving}>Cancel</button>
+          </div>
         </section>
       )}
-      <div className="catalog-grid">
-        {menuItems.filter((m) => category === 'All' || m.category === category).map((m, i) => (
-          <div className="catalog-card" key={m.id || m.name}>
-            <div className={'catalog-art emoji-' + i}>{['🍛', '🍚', '🥘', '🍗', '🍖', '🍌', '🥤', '🍲'][i % 8]}</div>
-            <div className="catalog-info">
-              <small>{m.category}</small>
-              <b>{m.name}</b>
-              <p>{m.description}</p>
-              <div>
-                <strong>{money(m.price)}</strong>
-                <span className="live-pill"><span>●</span> {m.available === false ? 'Unavailable' : 'Available'}</span>
+
+      {loading && <p className="boss-menu-message">Loading live menu…</p>}
+      {loadError && <p className="form-notice boss-menu-message">Could not load the live menu: {loadError}. Refresh the page to try again.</p>}
+      {!loading && !loadError && visibleItems.length === 0 && (
+        <div className="panel boss-menu-empty"><strong>{items.length ? 'No items in this category' : 'Your menu is empty'}</strong><p>Add a dish to start building your customer menu.</p></div>
+      )}
+
+      {!loading && !loadError && visibleItems.length > 0 && (
+        <div className="catalog-grid">
+          {visibleItems.map((item, index) => (
+            <article className={`catalog-card boss-menu-item ${item.available === false ? 'is-unavailable' : ''}`} key={item.id || item.name}>
+              <div className={`catalog-art emoji-${index}`}>{['🍛', '🍚', '🥘', '🍗', '🍖', '🍌', '🥤', '🍲'][index % 8]}</div>
+              <div className="catalog-info">
+                <small>{item.category}</small>
+                <b>{item.name}</b>
+                <p>{item.description || 'No description added.'}</p>
+                <div><strong>{money(item.price)}</strong><span className="live-pill"><span>●</span> {item.available === false ? 'Unavailable' : 'Available'}</span></div>
+                <div className="boss-menu-item-actions">
+                  <button type="button" className="outline-btn" onClick={() => beginEdit(item)} disabled={!item.id || busyId === item.id}><Edit3 size={14} /> Edit</button>
+                  <button type="button" className="outline-btn" onClick={() => void toggleAvailability(item)} disabled={!item.id || busyId === item.id}>{item.available === false ? 'Make available' : 'Mark unavailable'}</button>
+                  <button type="button" className="outline-btn danger-action" onClick={() => void removeItem(item)} disabled={!item.id || busyId === item.id} aria-label={`Remove ${item.name}`}><Trash2 size={14} /></button>
+                </div>
               </div>
-            </div>
-          </div>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ const FILTERS = ['All', 'pending', 'paid', 'failed', 'refunded'];
 export function PaymentsPage({ flash }: { flash: (m: string) => void }) {
   const [rows, setRows] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState('All');
   const [query, setQuery] = useState('');
   const [refundingId, setRefundingId] = useState('');
@@ -19,10 +20,12 @@ export function PaymentsPage({ flash }: { flash: (m: string) => void }) {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       setRows(await paymentsApi.list() as Payment[]);
-    } catch {
+    } catch (err) {
       setRows([]);
+      setLoadError(err instanceof Error ? err.message : 'Could not load payment records.');
     } finally {
       setLoading(false);
     }
@@ -44,10 +47,15 @@ export function PaymentsPage({ flash }: { flash: (m: string) => void }) {
   };
 
   const refund = async (p: Payment) => {
+    const amount = refundAmount.trim() === '' ? undefined : Number(refundAmount);
+    if (amount !== undefined && (!Number.isFinite(amount) || amount <= 0 || amount > Number(p.amount))) {
+      flash('Refund amount must be greater than zero and no more than the payment total.');
+      return;
+    }
     setBusy(true);
     try {
       const res = await paymentsApi.refund(p.id, {
-        amount: refundAmount ? Number(refundAmount) : undefined,
+        amount,
         reason: refundReason || undefined,
       });
       flash(res.status === 'refunded' ? 'Refund recorded successfully.' : 'Refund processed.');
@@ -93,7 +101,8 @@ export function PaymentsPage({ flash }: { flash: (m: string) => void }) {
         </div>
         <div className="searchbox menu-search"><Search size={16} /><input placeholder="Search reference, provider or order..." value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         {loading && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>Loading payments…</p>}
-        {!loading && visible.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No payment records match. Online payments appear here after checkout initializes them.</p>}
+        {!loading && loadError && <p className="form-notice" style={{ margin: '0 20px 18px' }}>Could not load payment records: {loadError} <button type="button" className="text-btn" onClick={() => void load()}>Try again</button></p>}
+        {!loading && !loadError && visible.length === 0 && <p style={{ padding: '0 20px 18px', color: '#9aaa9f' }}>No payment records match. Online payments appear here after checkout initializes them.</p>}
         <div className="table-wrap">
           <table>
             <thead><tr><th>REFERENCE</th><th>PROVIDER</th><th>AMOUNT</th><th>STATUS</th><th>DATE</th><th>ACTIONS</th></tr></thead>
@@ -119,11 +128,11 @@ export function PaymentsPage({ flash }: { flash: (m: string) => void }) {
         </div>
         {refundingId && (
           <div className="campaign-fields" style={{ padding: '0 20px 18px' }}>
-            <label><span>Refund amount (₦, blank = full)</span><input type="number" min="1" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} /></label>
+            <label><span>Refund amount (₦, blank = full)</span><input type="number" min="1" max={Number(rows.find((x) => x.id === refundingId)?.amount) || undefined} step="1" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} /></label>
             <label><span>Reason</span><input value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Customer cancelled" /></label>
             <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
-              <button className="primary-btn" disabled={busy} onClick={() => { const p = rows.find((x) => x.id === refundingId); if (p) void refund(p); }}>Confirm refund</button>
-              <button className="outline-btn" onClick={() => setRefundingId('')}>Cancel</button>
+              <button className="primary-btn" disabled={busy || (refundAmount.trim() !== '' && (!Number.isFinite(Number(refundAmount)) || Number(refundAmount) <= 0 || Number(refundAmount) > (Number(rows.find((x) => x.id === refundingId)?.amount) || 0)))} onClick={() => { const p = rows.find((x) => x.id === refundingId); if (p) void refund(p); }}>Confirm refund</button>
+              <button className="outline-btn" disabled={busy} onClick={() => setRefundingId('')}>Cancel</button>
             </div>
           </div>
         )}

@@ -684,6 +684,11 @@ test('campaigns queue without Bizklux credentials, deduplicate by idempotency ke
   // A queued (never attempted) campaign cannot be retried.
   const retry = await api(`/api/campaigns/${created.data.campaign.id}/retry`, { method: 'POST', token: tokens.boss, body: {} });
   assert.equal(retry.status, 409, retry.text);
+  const cancelled = await api(`/api/campaigns/${created.data.campaign.id}/status`, { method: 'PATCH', token: tokens.boss, body: { status: 'cancelled' } });
+  assert.equal(cancelled.status, 200, cancelled.text);
+  assert.equal(cancelled.data.status, 'cancelled');
+  const cancelSent = await api(`/api/campaigns/${created.data.campaign.id}/status`, { method: 'PATCH', token: tokens.boss, body: { status: 'cancelled' } });
+  assert.equal(cancelSent.status, 409, cancelSent.text);
 
   const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const scheduled = await api('/api/campaigns', {
@@ -833,6 +838,15 @@ test('promo codes: valid code discounts subtotal, invalid code is rejected', asy
 test('archived outlets reject new orders and can be restored', async () => {
   const row = await pool.query("SELECT id FROM outlets WHERE name='UI Second Gate'");
   const secondId = row.rows[0].id;
+
+  const invalidFee = await api(`/api/outlets/${secondId}`, { method: 'PATCH', token: tokens.boss, body: { delivery_fee: -10 } });
+  assert.equal(invalidFee.status, 400, invalidFee.text);
+  const customFee = await api(`/api/outlets/${secondId}`, { method: 'PATCH', token: tokens.boss, body: { delivery_fee: 1200 } });
+  assert.equal(customFee.status, 200, customFee.text);
+  assert.equal(Number(customFee.data.delivery_fee), 1200);
+  const clearFee = await api(`/api/outlets/${secondId}`, { method: 'PATCH', token: tokens.boss, body: { delivery_fee: null } });
+  assert.equal(clearFee.status, 200, clearFee.text);
+  assert.equal(clearFee.data.delivery_fee, null);
 
   const archived = await api(`/api/outlets/${secondId}/archive`, { method: 'PATCH', token: tokens.boss, body: {} });
   assert.equal(archived.status, 200, archived.text);
