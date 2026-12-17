@@ -41,7 +41,7 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
     () => orders.filter((o) => isUuid(o.id) && String(o.rider_id || '') === String(user?.id || '')),
     [orders, user?.id]
   );
-  const active = mine.filter((o) => ['Assigned', 'Picked up', 'Out for delivery'].includes(o.status));
+  const active = mine.filter((o) => o.status === 'Out for delivery');
   const current = active.find((o) => o.id === selected) ?? active[0];
   const availableCount = orders.filter((o) => o.status === 'Ready' && o.fulfilment === 'Delivery').length;
   const completedToday = Number(stats?.completed_today) || 0;
@@ -62,9 +62,8 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
   };
 
   const advance = (o: Order) => {
-    const next = o.status === 'Assigned' ? 'Picked up' : 'Out for delivery';
-    changeStatus?.(o.id, next);
-    flash(`Order ${o.tracking_code || o.id} marked ${next}.`);
+    changeStatus?.(o.id, 'Out for delivery');
+    flash(`Order ${o.tracking_code || o.id} marked out for delivery.`);
   };
 
   const confirmDelivery = async (payload: string) => {
@@ -138,13 +137,7 @@ export function DispatchPortal({ flash, orders = [], changeStatus }: { flash: (m
             {current.notes && <p><b>Customer notes:</b> {current.notes}</p>}
             <div className="rider-detail-actions">
               <button className="rider-secondary" onClick={() => navigateTo(current)}><Navigation size={16} /> Navigate</button>
-              {current.status === 'Out for delivery' ? (
-                <button className="rider-primary" disabled={!online} onClick={() => setScanOrder(current)}><Scan size={16} /> Confirm delivery (scan QR) <ArrowUpRight size={16} /></button>
-              ) : (
-                <button className="rider-primary" disabled={!online} onClick={() => advance(current)}>
-                  {current.status === 'Assigned' ? 'Confirm pickup' : 'Mark out for delivery'} <ArrowUpRight size={16} />
-                </button>
-              )}
+              <button className="rider-primary" disabled={!online} onClick={() => setScanOrder(current)}><Scan size={16} /> Confirm delivery (scan QR) <ArrowUpRight size={16} /></button>
             </div>
             {!online && <p className="rider-offline-note">Go online to update delivery progress.</p>}
           </> : <div className="rider-empty"><CheckCircle2 size={26} /><b>Delivery completed</b><span>Select another active delivery.</span></div>}

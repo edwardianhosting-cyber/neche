@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Bike, CheckCircle2, MapPin, Clock3 } from 'lucide-react';
+import { Bike, CheckCircle2, MapPin, Clock3, Scan } from 'lucide-react';
 import type { Order } from '../../../../types/admin';
 import { useAuth } from '../../../../lib/AuthContext';
 import { ordersApi } from '../../../../lib/api';
@@ -14,17 +14,12 @@ export function MyDeliveriesPage({ orders, changeStatus, flash, onOrderConfirmed
   const [scanOrder, setScanOrder] = useState<Order | null>(null);
   const mine = useMemo(
     () => orders.filter((o) =>
-      ['Assigned', 'Picked up', 'Out for delivery'].includes(o.status) &&
+      o.status === 'Out for delivery' &&
       String(o.rider_id || '') === String(user?.id || '') &&
       `${o.tracking_code} ${o.id} ${o.customer} ${o.outlet} ${o.items} ${o.address}`.toLowerCase().includes(query.toLowerCase())
     ),
     [orders, user?.id, query]
   );
-  const progress = (o: Order) => {
-    const next = o.status === 'Assigned' ? 'Picked up' : 'Out for delivery';
-    changeStatus(o.id, next);
-    flash(`Order ${o.tracking_code || o.id} marked ${next}.`);
-  };
   const confirmDelivery = useCallback(async (payload: string) => {
     if (!scanOrder) return;
     try {
@@ -39,7 +34,7 @@ export function MyDeliveriesPage({ orders, changeStatus, flash, onOrderConfirmed
   return (
     <div className="page-content dispatch-ready-page">
       <div className="page-actions">
-        <div><span className="eyebrow">DISPATCH · MY DELIVERIES</span><h2>My deliveries</h2><p>Orders claimed by you. Update each step as you move the food.</p></div>
+        <div><span className="eyebrow">DISPATCH · MY DELIVERIES</span><h2>My deliveries</h2><p>Orders you claimed and are out for delivery. Scan the customer's QR code to confirm each delivery.</p></div>
         <span className="live-pill"><span>●</span> {mine.length} active</span>
       </div>
       <div className="searchbox menu-search">
@@ -62,9 +57,7 @@ export function MyDeliveriesPage({ orders, changeStatus, flash, onOrderConfirmed
               <span>From {o.outlet}</span>
               <strong>{money(o.total)}</strong>
             </div>
-            {o.status === 'Out for delivery'
-              ? <button className="primary-btn" onClick={() => setScanOrder(o)}><CheckCircle2 size={16} /> Confirm delivery</button>
-              : <button className="primary-btn" onClick={() => progress(o)}><Bike size={16} /> {o.status === 'Assigned' ? 'Confirm pickup' : 'Mark out for delivery'}</button>}
+            <button className="primary-btn" onClick={() => setScanOrder(o)}><Scan size={16} /> Confirm delivery</button>
           </article>
         ))}
         {mine.length === 0 && (
